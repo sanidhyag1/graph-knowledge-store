@@ -7,54 +7,45 @@ import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import Badge from "@mui/material/Badge";
 import Button from "@mui/material/Button";
 import Tooltip from "@mui/material/Tooltip";
 import IconButton from "@mui/material/IconButton";
-import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
-import BookmarkOutlinedIcon from "@mui/icons-material/BookmarkOutlined";
-import AddBoxOutlinedIcon from "@mui/icons-material/AddBoxOutlined";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+
+// Icons
+import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
-// import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import QuizOutlinedIcon from "@mui/icons-material/QuizOutlined";
 import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
-import MonitorHeartOutlinedIcon from "@mui/icons-material/MonitorHeartOutlined";
 import FolderSpecialOutlinedIcon from "@mui/icons-material/FolderSpecialOutlined";
-import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
-import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
-import ChevronLeftOutlinedIcon from "@mui/icons-material/ChevronLeftOutlined";
-import ChevronRightOutlinedIcon from "@mui/icons-material/ChevronRightOutlined";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import PendingActionsOutlinedIcon from "@mui/icons-material/PendingActionsOutlined";
+import AddBoxOutlinedIcon from "@mui/icons-material/AddBoxOutlined";
+import MonitorHeartOutlinedIcon from "@mui/icons-material/MonitorHeartOutlined";
+import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
+
 import ScrollButtons from "./ScrollButtons";
-import { useThemeMode } from "./MaterialThemeProvider";
 import SystemQueueDrawer from "./SystemQueueDrawer";
 
 const ACTIVE_QUIZ_KEY = "active-quiz-id";
 
-const NAV_ITEMS = [
-  { to: "/", label: "Articles", icon: <MenuBookOutlinedIcon />, end: true },
-  { to: "/bookmarks", label: "Bookmarks", icon: <BookmarkOutlinedIcon />, end: false },
-  { to: "/editor", label: "New Article", icon: <AddBoxOutlinedIcon />, end: false },
-  { to: "/search", label: "Search", icon: <SearchOutlinedIcon />, end: false },
-  { to: "/quiz", label: "Quiz", icon: <QuizOutlinedIcon />, end: false },
-  { to: "/study", label: "Study", icon: <SchoolOutlinedIcon />, end: false },
-  { to: "/chat", label: "Ask AI", icon: <SmartToyOutlinedIcon />, end: false },
-  { to: "/llm-monitor", label: "LLM Trace", icon: <MonitorHeartOutlinedIcon />, end: false },
+const PRIMARY_NAV = [
+  { to: "/", label: "Dashboard", icon: <HomeOutlinedIcon />, end: true },
+  { to: "/articles", label: "Articles", icon: <MenuBookOutlinedIcon />, end: false },
   { to: "/obsidian", label: "Obsidian", icon: <FolderSpecialOutlinedIcon />, end: false },
+  { to: "/search", label: "Search", icon: <SearchOutlinedIcon />, end: false },
+  { to: "/chat", label: "Ask AI", icon: <SmartToyOutlinedIcon />, end: false },
+  { to: "/study", label: "Study", icon: <SchoolOutlinedIcon />, end: false },
+  { to: "/quiz", label: "Quiz", icon: <QuizOutlinedIcon />, end: false },
 ];
 
-const DRAWER_FULL = 240;
-const DRAWER_COLLAPSED = 60;
+const DRAWER_WIDTH = 68;
 
 export default function Layout() {
-  const { dark, toggleTheme } = useThemeMode();
-  const [collapsed, setCollapsed] = useState(() => {
-    try { return localStorage.getItem("sidebar-collapsed") === "true"; } catch { return false; }
-  });
   const [quizGenerating, setQuizGenerating] = useState(false);
   const [studyDue, setStudyDue] = useState(0);
   const [queueOpen, setQueueOpen] = useState(false);
@@ -65,15 +56,9 @@ export default function Layout() {
   const navigate = useNavigate();
   const { enqueueSnackbar, closeSnackbar } = useSnackbar();
 
-  const width = collapsed ? DRAWER_COLLAPSED : DRAWER_FULL;
-
-  function toggleCollapse() {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try { localStorage.setItem("sidebar-collapsed", String(next)); } catch {}
-      return next;
-    });
-  }
+  // Settings Menu
+  const [settingsAnchorEl, setSettingsAnchorEl] = useState<null | HTMLElement>(null);
+  const openSettings = Boolean(settingsAnchorEl);
 
   useEffect(() => {
     let active = true;
@@ -99,14 +84,7 @@ export default function Layout() {
               variant: "success",
               autoHideDuration: 8000,
               action: (key) => (
-                <Button
-                  color="inherit"
-                  size="small"
-                  onClick={() => {
-                    closeSnackbar(key);
-                    navigate("/quiz");
-                  }}
-                >
+                <Button color="inherit" size="small" onClick={() => { closeSnackbar(key); navigate("/quiz"); }}>
                   Go to Quiz
                 </Button>
               ),
@@ -137,109 +115,86 @@ export default function Layout() {
   }, [location.pathname, enqueueSnackbar, closeSnackbar, navigate]);
 
   useEffect(() => {
-    api.getDueCount().then((res) => setStudyDue(res.due_now + res.new)).catch(() => {});
-  }, [location.pathname]);
-
-  // Poll for background jobs count
-  useEffect(() => {
     let active = true;
-    async function updateActiveJobs() {
+    async function pollJobsAndDue() {
       try {
-        const jobs = await api.listJobs();
+        const [jobs, dueRes] = await Promise.all([
+          api.listJobs(),
+          api.getDueCount(),
+        ]);
         if (!active) return;
         const count = jobs.filter(j => j.status === "pending" || j.status === "processing").length;
         setActiveJobsCount(count);
+        setStudyDue(dueRes.due_now + dueRes.new);
       } catch (err) {
-        console.error("Failed to fetch active jobs count:", err);
+        console.error("Failed to fetch jobs/due count:", err);
       }
     }
-    updateActiveJobs();
-    const interval = setInterval(updateActiveJobs, 5000);
+    pollJobsAndDue();
+    const interval = setInterval(pollJobsAndDue, 5000);
     return () => {
       active = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [location.pathname]);
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
       <Drawer
         variant="permanent"
         sx={{
-          width,
+          width: DRAWER_WIDTH,
           flexShrink: 0,
-          transition: "width 0.2s ease",
           "& .MuiDrawer-paper": {
-            width,
+            width: DRAWER_WIDTH,
             boxSizing: "border-box",
-            borderRight: "1px solid",
-            borderColor: "divider",
-            overflowX: "hidden",
-            transition: "width 0.2s ease",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            py: 2,
+            borderRight: "1px solid var(--border)",
+            background: "var(--bg-primary)",
           },
         }}
       >
-        <Box sx={{ px: 1.5, pt: 2, pb: 1, display: "flex", alignItems: "center", justifyContent: collapsed ? "center" : "space-between", minHeight: 48 }}>
-          {!collapsed && (
-            <Typography variant="h6" sx={{ fontWeight: 700, color: "primary.main", letterSpacing: -0.5, whiteSpace: "nowrap", overflow: "hidden" }}>
-              Knowledge Store
-            </Typography>
-          )}
-          <Tooltip title={collapsed ? "Expand sidebar" : "Collapse sidebar"} arrow placement="right">
-            <IconButton size="small" onClick={toggleCollapse} sx={{ color: "text.secondary" }}>
-              {collapsed ? <ChevronRightOutlinedIcon fontSize="small" /> : <ChevronLeftOutlinedIcon fontSize="small" />}
-            </IconButton>
-          </Tooltip>
-        </Box>
-
-        <List sx={{ px: 1, pt: 0.5 }}>
-          {NAV_ITEMS.map(({ to, label, icon, end }) => {
+        <List sx={{ width: "100%", px: 1 }}>
+          {PRIMARY_NAV.map(({ to, label, icon, end }) => {
             const isQuiz = to === "/quiz";
             const isStudy = to === "/study";
             return (
-              <ListItem key={to} disablePadding sx={{ mb: 0.5 }}>
-                <Tooltip title={collapsed ? label : ""} arrow placement="right">
+              <ListItem key={to} disablePadding sx={{ mb: 1 }}>
+                <Tooltip title={label} placement="right" arrow>
                   <ListItemButton
                     component={NavLink}
                     to={to}
                     end={end}
                     sx={{
-                      borderRadius: 2,
-                      py: 1,
-                      justifyContent: collapsed ? "center" : "flex-start",
-                      px: collapsed ? 0 : 2,
+                      justifyContent: "center",
+                      borderRadius: "12px",
+                      px: 0,
+                      py: 1.5,
                       "&.active": {
-                        bgcolor: "primary.main",
+                        background: "var(--gradient-primary)",
                         color: "#fff",
+                        boxShadow: "0 4px 12px rgba(99, 102, 241, 0.3)",
                         "& .MuiListItemIcon-root": { color: "#fff" },
-                        "&:hover": { bgcolor: "primary.dark" },
                       },
+                      "&:hover:not(.active)": {
+                        bgcolor: "rgba(255,255,255,0.05)",
+                      }
                     }}
                   >
-                    <ListItemIcon sx={{ minWidth: collapsed ? 0 : 40, justifyContent: "center" }}>
+                    <ListItemIcon sx={{ minWidth: 0, justifyContent: "center", color: "text.secondary" }}>
                       {isQuiz ? (
-                        <Badge
-                          color="warning"
-                          variant="dot"
-                          invisible={!quizGenerating}
-                          sx={{ "& .MuiBadge-badge": { top: -2, right: -4 } }}
-                        >
+                        <Badge color="warning" variant="dot" invisible={!quizGenerating}>
                           {icon}
                         </Badge>
                       ) : isStudy ? (
-                        <Badge
-                          color="error"
-                          badgeContent={studyDue}
-                          invisible={studyDue === 0}
-                          sx={{ "& .MuiBadge-badge": { top: -4, right: -8 } }}
-                        >
+                        <Badge color="error" badgeContent={studyDue} invisible={studyDue === 0}>
                           {icon}
                         </Badge>
                       ) : icon}
                     </ListItemIcon>
-                    {!collapsed && (
-                      <ListItemText primary={label} sx={{ "& .MuiListItemText-primary": { fontWeight: 500, fontSize: "0.9rem" } }} />
-                    )}
                   </ListItemButton>
                 </Tooltip>
               </ListItem>
@@ -247,45 +202,57 @@ export default function Layout() {
           })}
         </List>
 
-        {!collapsed && (
-          <Box sx={{ mt: "auto", px: 1.5, pb: 2, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
-            <Tooltip title="System background jobs queue" arrow>
-              <IconButton size="small" onClick={() => setQueueOpen(true)} sx={{ color: "text.secondary" }}>
-                <Badge badgeContent={activeJobsCount} color="primary" sx={{ "& .MuiBadge-badge": { fontSize: "0.7rem", height: 16, minWidth: 16 } }}>
-                  <PendingActionsOutlinedIcon fontSize="small" />
-                </Badge>
-              </IconButton>
-            </Tooltip>
-            <Tooltip title={dark ? "Switch to light mode" : "Switch to dark mode"} arrow>
-              <IconButton size="small" onClick={toggleTheme} sx={{ color: "text.secondary" }}>
-                {dark ? <LightModeOutlinedIcon fontSize="small" /> : <DarkModeOutlinedIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
-          </Box>
-        )}
+        <Box sx={{ mt: "auto", display: "flex", flexDirection: "column", gap: 2, alignItems: "center", pb: 2 }}>
+          <Tooltip title="Background Jobs" placement="right" arrow>
+            <IconButton aria-label="Background jobs" onClick={() => setQueueOpen(true)} sx={{ color: "text.secondary", "&:hover": { color: "primary.light" } }}>
+              <Badge badgeContent={activeJobsCount} color="primary">
+                <PendingActionsOutlinedIcon />
+              </Badge>
+            </IconButton>
+          </Tooltip>
 
-        {collapsed && (
-          <Box sx={{ mt: "auto", px: 1.5, pb: 2, display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5 }}>
-            <Tooltip title="System background jobs queue" arrow placement="right">
-              <IconButton size="small" onClick={() => setQueueOpen(true)} sx={{ color: "text.secondary" }}>
-                <Badge badgeContent={activeJobsCount} color="primary" sx={{ "& .MuiBadge-badge": { fontSize: "0.7rem", height: 16, minWidth: 16 } }}>
-                  <PendingActionsOutlinedIcon fontSize="small" />
-                </Badge>
-              </IconButton>
-            </Tooltip>
-            <Tooltip title={dark ? "Switch to light mode" : "Switch to dark mode"} arrow placement="right">
-              <IconButton size="small" onClick={toggleTheme} sx={{ color: "text.secondary" }}>
-                {dark ? <LightModeOutlinedIcon fontSize="small" /> : <DarkModeOutlinedIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
-          </Box>
-        )}
+          <Tooltip title="Settings" placement="right" arrow>
+            <IconButton aria-label="Settings" onClick={(e) => setSettingsAnchorEl(e.currentTarget)} sx={{ color: "text.secondary", "&:hover": { color: "primary.light" } }}>
+              <SettingsOutlinedIcon />
+            </IconButton>
+          </Tooltip>
+          <Menu
+            anchorEl={settingsAnchorEl}
+            open={openSettings}
+            onClose={() => setSettingsAnchorEl(null)}
+            anchorOrigin={{ vertical: "center", horizontal: "right" }}
+            transformOrigin={{ vertical: "center", horizontal: "left" }}
+            slotProps={{ paper: { 
+              elevation: 8,
+              sx: {
+                mt: 1.5,
+                ml: 2,
+                borderRadius: "16px",
+                minWidth: 180,
+                bgcolor: "var(--bg-card)",
+                border: "1px solid var(--border)",
+                backgroundImage: "none",
+              }
+            } }}
+          >
+            <MenuItem component={NavLink} to="/editor" onClick={() => setSettingsAnchorEl(null)}>
+              <ListItemIcon><AddBoxOutlinedIcon fontSize="small" /></ListItemIcon>
+              Manual Article
+            </MenuItem>
+            <MenuItem component={NavLink} to="/llm-monitor" onClick={() => setSettingsAnchorEl(null)}>
+              <ListItemIcon><MonitorHeartOutlinedIcon fontSize="small" /></ListItemIcon>
+              LLM Dashboard
+            </MenuItem>
+          </Menu>
+        </Box>
       </Drawer>
+
       <Box component="main" sx={{ flex: 1, overflow: "auto", bgcolor: "background.default" }}>
-        <Box sx={location.pathname === "/chat" ? { height: "100%" } : { maxWidth: 1200, mx: "auto", p: 3 }}>
+        <Box sx={location.pathname === "/chat" ? { height: "100%" } : { maxWidth: 1200, mx: "auto", p: 4 }}>
           <Outlet />
         </Box>
       </Box>
+      
       <ScrollButtons />
       <SystemQueueDrawer open={queueOpen} onClose={() => setQueueOpen(false)} />
     </Box>

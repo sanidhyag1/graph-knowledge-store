@@ -120,6 +120,11 @@ async def serve_vault_image(path: str = Query(...)):
 
 @router.post("/settings")
 async def update_settings(data: SettingsRequest):
-    # Update runtime settings (won't persist to .env, but works for the session)
-    settings.obsidian_attachment_path = data.attachment_path
-    return {"attachment_path": settings.obsidian_attachment_path}
+    # Note: This only persists for the runtime session, not to .env
+    # We accept the setting but warn that it's non-persistent
+    if data.attachment_path:
+        settings.obsidian_attachment_path = data.attachment_path
+    return {
+        "attachment_path": settings.obsidian_attachment_path,
+        "warning": "This setting is not persisted. Update OBSIDIAN_ATTACHMENT_PATH in .env for permanent changes.",
+    }

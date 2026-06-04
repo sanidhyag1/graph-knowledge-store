@@ -58,8 +58,9 @@ export default function SystemQueueDrawer({ open, onClose }: SystemQueueDrawerPr
       await api.cancelJob(jobId);
       enqueueSnackbar("Job cancelled successfully", { variant: "success" });
       fetchJobs(false);
-    } catch (err: any) {
-      enqueueSnackbar(err.message || "Failed to cancel job", { variant: "error" });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to cancel job";
+      enqueueSnackbar(message, { variant: "error" });
     }
   };
 

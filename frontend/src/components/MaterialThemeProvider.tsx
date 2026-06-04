@@ -2,42 +2,36 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from "
 import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import { SnackbarProvider } from "notistack";
-import { lightTheme, darkTheme } from "../theme";
+import { darkTheme, lightTheme } from "../theme";
 
 interface ThemeContextValue {
   dark: boolean;
   toggleTheme: () => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue>({ dark: false, toggleTheme: () => {} });
+const ThemeContext = createContext<ThemeContextValue>({ dark: true, toggleTheme: () => {} });
 
 export function useThemeMode() {
   return useContext(ThemeContext);
 }
 
-const STORAGE_KEY = "knowledge-store-theme";
-
-function getInitialMode(): boolean {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored !== null) return stored === "dark";
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  } catch {
-    return false;
-  }
-}
-
 export default function MaterialThemeProvider({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState(getInitialMode);
+  const [dark, setDark] = useState<boolean>(() => localStorage.getItem('theme') !== 'light');
+
+  const toggleTheme = () => {
+    setDark((prev) => {
+      const next = !prev;
+      localStorage.setItem('theme', next ? 'dark' : 'light');
+      return next;
+    });
+  };
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, dark ? "dark" : "light");
-    document.documentElement.classList.toggle("dark-mode", dark);
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle("dark-mode", dark);
+      document.documentElement.classList.toggle("light-mode", !dark);
+    }
   }, [dark]);
-
-  function toggleTheme() {
-    setDark((prev) => !prev);
-  }
 
   return (
     <ThemeContext.Provider value={{ dark, toggleTheme }}>

@@ -1,4 +1,10 @@
+from __future__ import annotations
+
 from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.flashcard import Flashcard
 
 from app.config import settings
 
@@ -8,7 +14,7 @@ def _parse_steps(steps_str: str) -> list[int]:
 
 
 def review_card(
-    card,
+    card: Flashcard,
     rating: int,
 ) -> None:
     now = datetime.now(timezone.utc)

@@ -37,24 +37,21 @@ export default function PaginationControls({
         alignItems: "center",
         flexWrap: "wrap",
         gap: 2,
-        mt: 3,
+        mt: 4,
+        p: 2,
+        borderRadius: "16px",
+        bgcolor: "rgba(255,255,255,0.02)",
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <Typography variant="body2" color="text.secondary">
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+        <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 500 }}>
           {firstItem}&ndash;{lastItem} of {total}
-        </Typography>
-        <Typography variant="body2" color="text.disabled">
-          |
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Per page
         </Typography>
         <FormControl size="small" variant="outlined">
           <Select
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            sx={{ height: 32, fontSize: "0.85rem", minWidth: 72 }}
+            sx={{ height: 32, fontSize: "0.85rem", minWidth: 72, borderRadius: "8px" }}
           >
             {PAGE_SIZE_OPTIONS.map((opt) => (
               <MenuItem key={opt} value={opt} sx={{ fontSize: "0.85rem" }}>
@@ -72,7 +69,17 @@ export default function PaginationControls({
           onChange={(_, p) => onPageChange(p)}
           color="primary"
           shape="rounded"
-          size="small"
+          sx={{
+            "& .MuiPaginationItem-root": {
+              borderRadius: "8px",
+              fontWeight: 600,
+            },
+            "& .Mui-selected": {
+              background: "var(--gradient-primary)",
+              color: "#fff",
+              border: "none",
+            }
+          }}
         />
       )}
     </Box>

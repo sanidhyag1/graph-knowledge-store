@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     obsidian_attachment_path: str = ""
     upload_dir: str = "uploads"
 
+    cors_origins: str = "http://localhost:5173"  # Comma-separated origins
+    max_upload_size_mb: int = 50
+    environment: str = "development"
+
     @property
     def postgres_url(self) -> str:
         return (

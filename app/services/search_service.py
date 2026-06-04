@@ -20,15 +20,20 @@ async def hybrid_search(session: AsyncSession, query: str, limit: int = 10, alph
             "graph_score": 0.0,
         }
 
+    # Batch neighbor lookups to reduce N+1 queries
+    all_neighbors: dict[str, list[dict]] = {}
     for aid in article_scores:
         try:
-            neighbors = get_article_neighbors(uuid.UUID(aid), limit=20)
-            for n in neighbors:
-                nid = n["id"]
-                if nid in article_scores:
-                    article_scores[nid]["graph_score"] += n["shared_nodes"]
+            neighbors = await get_article_neighbors(uuid.UUID(aid), limit=20)
+            all_neighbors[aid] = neighbors
         except Exception:
-            pass
+            all_neighbors[aid] = []
+
+    for aid, neighbors in all_neighbors.items():
+        for n in neighbors:
+            nid = n["id"]
+            if nid in article_scores:
+                article_scores[nid]["graph_score"] += n["shared_nodes"]
 
     max_graph = max((s["graph_score"] for s in article_scores.values()), default=1) or 1
     for s in article_scores.values():

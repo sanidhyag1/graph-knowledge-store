@@ -18,7 +18,7 @@ import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
-import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import { useSnackbar } from "notistack";
 
 interface LocalMessage {
@@ -144,38 +144,53 @@ export default function ChatPage() {
     <Box sx={{
       display: "flex",
       height: "calc(100vh - 64px)",
+      gap: 3,
+      p: 2,
     }}>
-      <Box sx={{ width: 260, borderRight: 1, borderColor: "divider", display: "flex", flexDirection: "column", bgcolor: "background.paper" }}>
-        <Box sx={{ p: 2 }}>
+      {/* Sidebar */}
+      <Paper className="glass-panel" sx={{ 
+        width: 300, 
+        display: "flex", 
+        flexDirection: "column", 
+        borderRadius: "24px",
+        overflow: "hidden"
+      }}>
+        <Box sx={{ p: 3, borderBottom: "1px solid var(--border)" }}>
           <Button
-            variant="outlined"
+            variant="contained"
             fullWidth
             startIcon={<AddOutlinedIcon />}
             onClick={handleNewChat}
-            size="small"
+            size="large"
+            sx={{ background: "var(--gradient-primary)", borderRadius: "12px", py: 1.5, fontWeight: 600 }}
           >
             New Chat
           </Button>
         </Box>
-        <Box sx={{ flex: 1, overflow: "auto", px: 1 }}>
-          {sessionsLoading && <Box sx={{ textAlign: "center", py: 4 }}><CircularProgress size={24} /></Box>}
+        <Box sx={{ flex: 1, overflow: "auto", p: 2 }}>
+          {sessionsLoading && <Box sx={{ textAlign: "center", py: 4 }}><CircularProgress size={32} sx={{ color: "var(--accent-purple)" }} /></Box>}
+          <Typography variant="caption" sx={{ color: "text.disabled", fontWeight: 700, letterSpacing: "0.1em", display: "block", mb: 2, px: 1 }}>
+            RECENT CHATS
+          </Typography>
           {sessions.map((s) => (
             <Box
               key={s.id}
               onClick={() => loadSession(s.id)}
               sx={{
                 p: 1.5,
-                mb: 0.5,
-                borderRadius: 1.5,
+                mb: 1,
+                borderRadius: "12px",
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: 1,
-                bgcolor: activeSessionId === s.id ? "action.selected" : "transparent",
-                "&:hover": { bgcolor: "action.hover" },
+                gap: 1.5,
+                bgcolor: activeSessionId === s.id ? "rgba(139,92,246,0.15)" : "transparent",
+                border: activeSessionId === s.id ? "1px solid rgba(139,92,246,0.3)" : "1px solid transparent",
+                transition: "all 0.2s",
+                "&:hover": { bgcolor: "rgba(255,255,255,0.05)" },
               }}
             >
-              <ChatBubbleOutlineOutlinedIcon sx={{ fontSize: 18, color: "text.secondary", flexShrink: 0 }} />
+              <ChatBubbleOutlineOutlinedIcon sx={{ fontSize: 20, color: activeSessionId === s.id ? "var(--accent-purple)" : "text.secondary", flexShrink: 0 }} />
               <Typography
                 variant="body2"
                 sx={{
@@ -183,7 +198,8 @@ export default function ChatPage() {
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
-                  fontWeight: activeSessionId === s.id ? 600 : 400,
+                  fontWeight: activeSessionId === s.id ? 600 : 500,
+                  color: activeSessionId === s.id ? "text.primary" : "text.secondary"
                 }}
               >
                 {s.title}
@@ -191,114 +207,150 @@ export default function ChatPage() {
               <IconButton
                 size="small"
                 onClick={(e) => { e.stopPropagation(); setDeleteTarget(s.id); }}
-                sx={{ color: "text.disabled", "&:hover": { color: "error.main" }, flexShrink: 0 }}
+                sx={{ color: "text.disabled", "&:hover": { color: "error.main", bgcolor: "rgba(239,68,68,0.1)" }, flexShrink: 0 }}
               >
-                <DeleteOutlinedIcon sx={{ fontSize: 16 }} />
+                <DeleteOutlinedIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Box>
           ))}
         </Box>
-      </Box>
+      </Paper>
 
-      <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        {messages.length === 0 && !loading && (
-          <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, color: "text.disabled" }}>
-            <SmartToyOutlinedIcon sx={{ fontSize: 48 }} />
-            <Typography variant="h6">Ask about your knowledge base</Typography>
-            <Typography variant="body2" color="text.secondary">
-              Questions are answered using your articles as context
+      {/* Main Chat Area */}
+      <Paper className="glass-panel" sx={{ flex: 1, display: "flex", flexDirection: "column", borderRadius: "24px", overflow: "hidden" }}>
+        {messages.length === 0 && !loading ? (
+          <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, color: "text.secondary" }}>
+            <Box sx={{ width: 80, height: 80, borderRadius: "50%", background: "var(--gradient-primary)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 40px rgba(139,92,246,0.4)" }}>
+              <AutoAwesomeOutlinedIcon sx={{ fontSize: 40, color: "#fff" }} />
+            </Box>
+            <Typography variant="h4" sx={{ fontWeight: 700, color: "text.primary" }}>How can I help you today?</Typography>
+            <Typography variant="body1">
+              Ask questions about your knowledge base, and I'll find the answers.
             </Typography>
+          </Box>
+        ) : (
+          <Box sx={{ flex: 1, overflow: "auto", px: { xs: 2, md: 6 }, py: 4 }}>
+            {messages.map((msg, i) => (
+              <Box
+                key={`${msg.role}-${i}`}
+                sx={{
+                  mb: 4,
+                  display: "flex",
+                  justifyContent: msg.role === "user" ? "flex-end" : "flex-start",
+                }}
+              >
+                <Box sx={{ maxWidth: "80%" }}>
+                  {msg.role === "user" ? (
+                    <Box sx={{ p: 2.5, borderRadius: "24px 24px 4px 24px", background: "var(--gradient-primary)", color: "#fff", boxShadow: "0 8px 24px rgba(139,92,246,0.25)" }}>
+                      <Typography variant="body1" sx={{ whiteSpace: "pre-wrap", fontWeight: 500, lineHeight: 1.6 }}>{msg.content}</Typography>
+                    </Box>
+                  ) : msg.loading ? (
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 2, py: 2, px: 3, bgcolor: "rgba(255,255,255,0.03)", borderRadius: "24px 24px 24px 4px", border: "1px solid var(--border)" }}>
+                      <CircularProgress size={24} sx={{ color: "var(--accent-purple)" }} />
+                      <Typography variant="body1" sx={{ fontWeight: 500, color: "text.secondary" }}>Analyzing your knowledge base...</Typography>
+                    </Box>
+                  ) : (
+                    <Box sx={{ p: 3, borderRadius: "24px 24px 24px 4px", bgcolor: "rgba(255,255,255,0.03)", border: "1px solid var(--border)", boxShadow: "0 4px 20px rgba(0,0,0,0.1)" }}>
+                      <Box sx={{ "& p": { mt: 0, mb: 2, lineHeight: 1.7 }, "& ul, & ol": { mt: 1, mb: 2, pl: 3 }, "& li": { mb: 1, lineHeight: 1.7 } }}>
+                        <MarkdownPreview content={msg.content} />
+                      </Box>
+                      {msg.sources && msg.sources.length > 0 && (
+                        <Box sx={{ mt: 3, pt: 2, borderTop: "1px dashed var(--border)" }}>
+                          <Typography variant="caption" sx={{ mb: 1.5, display: "block", fontWeight: 700, letterSpacing: "0.05em", color: "text.secondary" }}>
+                            SOURCES
+                          </Typography>
+                          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                            {msg.sources.map((s) => (
+                              <Chip
+                                key={s.id}
+                                label={s.title}
+                                size="small"
+                                clickable
+                                component={Link}
+                                to={`/article/${s.id}`}
+                                sx={{ 
+                                  bgcolor: "rgba(139,92,246,0.1)", 
+                                  color: "#a78bfa", 
+                                  fontWeight: 600,
+                                  border: "1px solid rgba(139,92,246,0.2)",
+                                  "&:hover": { bgcolor: "rgba(139,92,246,0.2)" }
+                                }}
+                              />
+                            ))}
+                          </Box>
+                        </Box>
+                      )}
+                    </Box>
+                  )}
+                </Box>
+              </Box>
+            ))}
+            <div ref={messagesEndRef} />
           </Box>
         )}
 
-        <Box sx={{ flex: 1, overflow: "auto", px: 3, py: 2 }}>
-          {messages.map((msg, i) => (
-            <Box
-              key={i}
-              sx={{
-                mb: 2.5,
-                display: "flex",
-                justifyContent: msg.role === "user" ? "flex-end" : "flex-start",
-              }}
-            >
-              <Box sx={{ maxWidth: "80%" }}>
-                {msg.role === "user" ? (
-                  <Paper sx={{ p: 2, borderRadius: 3, bgcolor: "primary.main", color: "primary.contrastText" }}>
-                    <Typography variant="body1" sx={{ whiteSpace: "pre-wrap" }}>{msg.content}</Typography>
-                  </Paper>
-                ) : msg.loading ? (
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 1 }}>
-                    <CircularProgress size={20} />
-                    <Typography variant="body2" color="text.secondary">Thinking...</Typography>
-                  </Box>
-                ) : (
-                  <Paper sx={{ p: 2, borderRadius: 3, bgcolor: "background.paper" }}>
-                    <Box sx={{ "& p": { mt: 0, mb: 1 }, "& ul, & ol": { mt: 0.5, mb: 1 } }}>
-                      <MarkdownPreview content={msg.content} />
-                    </Box>
-                    {msg.sources && msg.sources.length > 0 && (
-                      <Box sx={{ mt: 1.5, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
-                        <Typography variant="caption" color="text.secondary" sx={{ mb: 0.5, display: "block" }}>
-                          Sources:
-                        </Typography>
-                        <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
-                          {msg.sources.map((s) => (
-                            <Chip
-                              key={s.id}
-                              label={s.title}
-                              size="small"
-                              variant="outlined"
-                              clickable
-                              component={Link}
-                              to={`/article/${s.id}`}
-                              sx={{ maxWidth: 200 }}
-                            />
-                          ))}
-                        </Box>
-                      </Box>
-                    )}
-                  </Paper>
-                )}
-              </Box>
-            </Box>
-          ))}
-          <div ref={messagesEndRef} />
-        </Box>
-
-        <Box sx={{ p: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.paper" }}>
-          <Box sx={{ display: "flex", gap: 1, maxWidth: 900, mx: "auto", width: "100%" }}>
+        {/* Input Area */}
+        <Box sx={{ p: 3, borderTop: "1px solid var(--border)", bgcolor: "rgba(0,0,0,0.2)" }}>
+          <Box sx={{ display: "flex", gap: 2, maxWidth: 900, mx: "auto", width: "100%", position: "relative" }}>
             <TextField
               fullWidth
               multiline
               maxRows={4}
-              placeholder="Ask a question about your articles..."
+              placeholder="Ask anything about your notes..."
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={loading}
-              size="small"
-              sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2.5 } }}
+              sx={{ 
+                "& .MuiOutlinedInput-root": { 
+                  borderRadius: "24px", 
+                  bgcolor: "rgba(255,255,255,0.03)", 
+                  pr: 8,
+                  py: 1.5,
+                  fontSize: "1.05rem",
+                  transition: "all 0.3s",
+                  border: "1px solid var(--border)",
+                  "&:hover": { borderColor: "rgba(255,255,255,0.2)" },
+                  "&.Mui-focused": { borderColor: "var(--accent-purple)", boxShadow: "0 0 20px rgba(139,92,246,0.15)" }
+                },
+                "& .MuiOutlinedInput-notchedOutline": { border: "none" }
+              }}
             />
             <IconButton
-              color="primary"
               onClick={handleSend}
               disabled={loading || !input.trim()}
-              sx={{ bgcolor: "primary.main", color: "white", "&:hover": { bgcolor: "primary.dark" }, "&:disabled": { bgcolor: "action.disabledBackground" }, borderRadius: 2.5, width: 44, height: 44, alignSelf: "flex-end" }}
+              sx={{ 
+                position: "absolute",
+                right: 12,
+                bottom: 12,
+                background: "var(--gradient-primary)", 
+                color: "white", 
+                "&:hover": { filter: "brightness(1.1)" }, 
+                "&:disabled": { background: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.3)" }, 
+                borderRadius: "16px", 
+                width: 44, 
+                height: 44, 
+                boxShadow: loading || !input.trim() ? "none" : "0 4px 14px rgba(139,92,246,0.4)"
+              }}
             >
               <SendOutlinedIcon />
             </IconButton>
           </Box>
         </Box>
-      </Box>
+      </Paper>
 
-      <Dialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)}>
-        <DialogTitle>Delete Chat?</DialogTitle>
+      <Dialog 
+        open={!!deleteTarget} 
+        onClose={() => setDeleteTarget(null)}
+        slotProps={{ paper: { sx: { borderRadius: "24px", bgcolor: "var(--bg-card)", backgroundImage: "none", border: "1px solid var(--border)" } } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700 }}>Delete Chat?</DialogTitle>
         <DialogContent>
-          <Typography>This will permanently delete this conversation and all its messages.</Typography>
+          <Typography color="text.secondary">This will permanently delete this conversation and all its messages. This action cannot be undone.</Typography>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
-          <Button onClick={handleDeleteSession} color="error" variant="contained">Delete</Button>
+        <DialogActions sx={{ p: 3, pt: 0 }}>
+          <Button onClick={() => setDeleteTarget(null)} sx={{ borderRadius: "12px", color: "text.secondary" }}>Cancel</Button>
+          <Button onClick={handleDeleteSession} color="error" variant="contained" sx={{ borderRadius: "12px", px: 3 }}>Delete</Button>
         </DialogActions>
       </Dialog>
     </Box>

@@ -16,6 +16,7 @@ import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
 import ArrowBackOutlinedIcon from "@mui/icons-material/ArrowBackOutlined";
 import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import QuizOutlinedIcon from "@mui/icons-material/QuizOutlined";
+import StyleOutlinedIcon from "@mui/icons-material/StyleOutlined";
 
 type View = "overview" | "session" | "summary";
 
@@ -77,7 +78,6 @@ export default function StudyPage() {
       ]);
       setStats(s);
       setDecks(d);
-      // Compute which articles have an active flashcard job
       const active = new Set<string>();
       for (const job of jobs as Job[]) {
         if (
@@ -94,15 +94,26 @@ export default function StudyPage() {
     setLoading(false);
   }, [enqueueSnackbar]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  useEffect(() => {
-    if (articleFilter) {
-      startDeckStudy(articleFilter);
+  const startDeckStudy = useCallback(async (articleId: string) => {
+    try {
+      const cards = await api.getDeckCards(articleId);
+      const dueNow = cards.filter((c) => c.state !== "new" && new Date(c.due!) <= new Date());
+      const newOnes = cards.filter((c) => c.state === "new");
+      const all = [...dueNow, ...newOnes];
+      if (all.length === 0) {
+        enqueueSnackbar("No cards due for this article", { variant: "info" });
+        return;
+      }
+      setQueue(all);
+      setCurrentIdx(0);
+      setFlipped(false);
+      setReviewed(0);
+      setCorrect(0);
+      setView("session");
+    } catch {
+      enqueueSnackbar("Failed to load cards", { variant: "error" });
     }
-  }, [articleFilter]);
+  }, [enqueueSnackbar]);
 
   async function startStudy() {
     try {
@@ -125,26 +136,15 @@ export default function StudyPage() {
     }
   }
 
-  async function startDeckStudy(articleId: string) {
-    try {
-      const cards = await api.getDeckCards(articleId);
-      const dueNow = cards.filter((c) => c.state !== "new" && new Date(c.due!) <= new Date());
-      const newOnes = cards.filter((c) => c.state === "new");
-      const all = [...dueNow, ...newOnes];
-      if (all.length === 0) {
-        enqueueSnackbar("No cards due for this article", { variant: "info" });
-        return;
-      }
-      setQueue(all);
-      setCurrentIdx(0);
-      setFlipped(false);
-      setReviewed(0);
-      setCorrect(0);
-      setView("session");
-    } catch {
-      enqueueSnackbar("Failed to load cards", { variant: "error" });
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    if (articleFilter) {
+      startDeckStudy(articleFilter);
     }
-  }
+  }, [articleFilter, startDeckStudy]);
 
   async function handleGenerateAll() {
     setGeneratingAll(true);
@@ -171,7 +171,6 @@ export default function StudyPage() {
       const res = await api.generateFlashcards(articleId);
       if (res.queued) {
         enqueueSnackbar("Flashcard generation queued — check the background jobs panel", { variant: "info" });
-        // Optimistically mark this article as having an active job
         setActiveFlashcardJobs((prev) => new Set([...prev, articleId]));
       } else {
         enqueueSnackbar(res.message, { variant: "warning" });
@@ -183,7 +182,7 @@ export default function StudyPage() {
     setGeneratingDeck(null);
   }
 
-  async function handleRate(rating: number) {
+  const handleRate = useCallback(async (rating: number) => {
     const card = queue[currentIdx];
     if (!card || submitting) return;
     setSubmitting(true);
@@ -217,7 +216,7 @@ export default function StudyPage() {
       enqueueSnackbar("Failed to submit review", { variant: "error" });
     }
     setSubmitting(false);
-  }
+  }, [queue, currentIdx, submitting, enqueueSnackbar]);
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -234,12 +233,12 @@ export default function StudyPage() {
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [view, flipped, currentIdx, queue, submitting]);
+  }, [view, flipped, handleRate]);
 
   if (loading) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-        <CircularProgress />
+      <Box sx={{ display: "flex", justifyContent: "center", py: 10 }}>
+        <CircularProgress sx={{ color: "var(--accent-purple)" }} />
       </Box>
     );
   }
@@ -252,84 +251,100 @@ export default function StudyPage() {
     }
 
     return (
-      <Box sx={{ maxWidth: 640, mx: "auto" }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+      <Box sx={{ maxWidth: 700, mx: "auto", pt: 4 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <IconButton onClick={() => setView("overview")} size="small">
+            <IconButton onClick={() => setView("overview")} sx={{ color: "text.secondary" }}>
               <ArrowBackOutlinedIcon />
             </IconButton>
-            <Typography variant="subtitle2" color="text.secondary">
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, color: "text.secondary" }}>
               Card {currentIdx + 1} of {queue.length}
             </Typography>
           </Box>
-          <Box sx={{ display: "flex", gap: 0.5 }}>
-            <Chip label={`${dueCards.length} due`} size="small" variant="outlined" color="warning" />
-            <Chip label={`${newCards.length} new`} size="small" variant="outlined" color="info" />
+          <Box sx={{ display: "flex", gap: 1 }}>
+            <Chip label={`${dueCards.length} due`} size="small" sx={{ bgcolor: "rgba(245, 158, 11, 0.15)", color: "#fbbf24", fontWeight: 600 }} />
+            <Chip label={`${newCards.length} new`} size="small" sx={{ bgcolor: "rgba(56, 189, 248, 0.15)", color: "#38bdf8", fontWeight: 600 }} />
           </Box>
         </Box>
 
         <LinearProgress
           variant="determinate"
           value={((currentIdx) / queue.length) * 100}
-          sx={{ mb: 3, borderRadius: 4, height: 6 }}
+          sx={{ mb: 4, borderRadius: 4, height: 8, bgcolor: "rgba(255,255,255,0.05)", "& .MuiLinearProgress-bar": { background: "var(--gradient-primary)" } }}
         />
 
         <Paper
+          className="glass-card"
           onClick={() => !flipped && setFlipped(true)}
           sx={{
-            p: 4,
-            borderRadius: 3,
-            minHeight: 280,
+            p: 5,
+            borderRadius: "24px",
+            minHeight: 320,
             display: "flex",
             flexDirection: "column",
             justifyContent: "center",
             cursor: flipped ? "default" : "pointer",
-            transition: "all 0.2s",
-            border: "2px solid",
-            borderColor: flipped ? "primary.main" : "divider",
-            "&:hover": flipped ? {} : { borderColor: "primary.light", boxShadow: 2 },
-            mb: 3,
+            transition: "all 0.3s ease",
+            position: "relative",
+            overflow: "hidden",
+            border: flipped ? "1px solid var(--accent-purple)" : "1px solid var(--border)",
+            boxShadow: flipped ? "0 0 40px rgba(139, 92, 246, 0.15)" : "none",
+            "&:hover": flipped ? {} : { transform: "translateY(-4px)", boxShadow: "0 12px 32px rgba(0,0,0,0.2)", borderColor: "rgba(255,255,255,0.2)" },
+            mb: 4,
           }}
         >
-          <Typography variant="caption" color="text.disabled" sx={{ mb: 1, textAlign: "center" }}>
-            {flipped ? "ANSWER" : "QUESTION — click or press Space to reveal"}
+          <Typography variant="caption" sx={{ position: "absolute", top: 16, width: "100%", left: 0, textAlign: "center", color: "text.disabled", letterSpacing: "0.1em", fontWeight: 600 }}>
+            {flipped ? "ANSWER" : "QUESTION — CLICK OR PRESS SPACE TO REVEAL"}
           </Typography>
-          <Typography variant="h6" sx={{ fontWeight: 600, textAlign: "center", mb: flipped ? 2 : 0 }}>
-            <LatexText text={flipped ? card.back : card.front} />
-          </Typography>
+          
+          <Box sx={{ textAlign: "center", mt: flipped ? 2 : 0, transition: "all 0.3s" }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, lineHeight: 1.5, color: "text.primary" }}>
+              <LatexText text={flipped ? card.back : card.front} />
+            </Typography>
+          </Box>
+
           {!flipped && card.hint && (
-            <Typography variant="body2" color="text.disabled" sx={{ mt: 2, textAlign: "center", fontStyle: "italic" }}>
+            <Typography variant="body2" sx={{ mt: 4, textAlign: "center", fontStyle: "italic", color: "text.secondary", p: 2, bgcolor: "rgba(255,255,255,0.02)", borderRadius: "12px", border: "1px dashed var(--border)" }}>
               Hint: <LatexText text={card.hint} />
             </Typography>
           )}
         </Paper>
 
         {flipped && (
-          <Box sx={{ display: "flex", gap: 1.5, justifyContent: "center", flexWrap: "wrap" }}>
+          <Box sx={{ display: "flex", gap: 2, justifyContent: "center", flexWrap: "wrap" }}>
             {[
-              { rating: 1, label: "Again", color: "#ef5350", key: "1" },
-              { rating: 2, label: "Hard", color: "#ff9800", key: "2" },
-              { rating: 3, label: "Good", color: "#4caf50", key: "3" },
-              { rating: 4, label: "Easy", color: "#2196f3", key: "4" },
-            ].map(({ rating, label, color, key }) => (
+              { rating: 1, label: "Again", color: "#f43f5e", bg: "rgba(244, 63, 94, 0.1)", key: "1" },
+              { rating: 2, label: "Hard", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.1)", key: "2" },
+              { rating: 3, label: "Good", color: "#22c55e", bg: "rgba(34, 197, 94, 0.1)", key: "3" },
+              { rating: 4, label: "Easy", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.1)", key: "4" },
+            ].map(({ rating, label, color, bg, key }) => (
               <Button
                 key={rating}
                 variant="outlined"
                 onClick={() => handleRate(rating)}
                 disabled={submitting}
                 sx={{
-                  borderColor: color,
-                  color,
-                  minWidth: 100,
-                  "&:hover": { borderColor: color, bgcolor: `${color}14` },
+                  flex: 1,
+                  minWidth: 120,
+                  py: 1.5,
+                  borderRadius: "16px",
+                  border: `2px solid ${color}`,
+                  bgcolor: bg,
+                  color: "#fff",
+                  display: "flex",
+                  flexDirection: "column",
+                  transition: "all 0.2s",
+                  "&:hover": { 
+                    bgcolor: color, 
+                    transform: "translateY(-2px)",
+                    boxShadow: `0 8px 20px ${bg.replace("0.1", "0.4")}`
+                  },
                 }}
               >
-                <Box sx={{ textAlign: "center" }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{label}</Typography>
-                  <Typography variant="caption" sx={{ display: "block" }}>
-                    {getNextInterval(card, rating)} (press {key})
-                  </Typography>
-                </Box>
+                <Typography variant="body1" sx={{ fontWeight: 700 }}>{label}</Typography>
+                <Typography variant="caption" sx={{ opacity: 0.8, fontWeight: 500 }}>
+                  {getNextInterval(card, rating)} • Press {key}
+                </Typography>
               </Button>
             ))}
           </Box>
@@ -341,22 +356,23 @@ export default function StudyPage() {
   if (view === "summary") {
     const pct = reviewed > 0 ? Math.round((correct / reviewed) * 100) : 0;
     return (
-      <Box sx={{ maxWidth: 640, mx: "auto" }}>
-        <Paper sx={{ p: 4, textAlign: "center", borderRadius: 3 }}>
-          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
-            {pct >= 80 ? "Excellent!" : pct >= 50 ? "Good session!" : "Keep practicing!"}
+      <Box sx={{ maxWidth: 640, mx: "auto", pt: 8 }}>
+        <Paper className="glass-card" sx={{ p: 6, textAlign: "center", borderRadius: "24px" }}>
+          <StyleOutlinedIcon sx={{ fontSize: 64, color: "var(--accent-purple)", mb: 2 }} />
+          <Typography variant="h3" sx={{ fontWeight: 700, mb: 2, background: "var(--gradient-primary)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+            {pct >= 80 ? "Excellent Work!" : pct >= 50 ? "Good Session!" : "Keep Practicing!"}
           </Typography>
-          <Typography variant="h2" sx={{ fontWeight: 700, color: "primary.main", my: 2 }}>
-            {correct}/{reviewed}
+          <Typography variant="h1" sx={{ fontWeight: 800, color: "text.primary", my: 3 }}>
+            {correct}<span style={{ color: "var(--text-disabled)", fontSize: "0.6em" }}>/{reviewed}</span>
           </Typography>
-          <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-            You reviewed {reviewed} cards with {pct}% accuracy
+          <Typography variant="h6" color="text.secondary" sx={{ mb: 5, fontWeight: 400 }}>
+            You reviewed {reviewed} cards with <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{pct}% accuracy</span>
           </Typography>
-          <Box sx={{ display: "flex", gap: 1.5, justifyContent: "center" }}>
-            <Button variant="outlined" onClick={() => { setView("overview"); loadData(); }}>
+          <Box sx={{ display: "flex", gap: 2, justifyContent: "center" }}>
+            <Button variant="outlined" size="large" onClick={() => { setView("overview"); loadData(); }} sx={{ borderRadius: "12px", px: 4, py: 1.5 }}>
               Back to Overview
             </Button>
-            <Button variant="contained" onClick={startStudy} startIcon={<SchoolOutlinedIcon />}>
+            <Button variant="contained" size="large" onClick={startStudy} startIcon={<SchoolOutlinedIcon />} sx={{ borderRadius: "12px", px: 4, py: 1.5, background: "var(--gradient-primary)" }}>
               Study More
             </Button>
           </Box>
@@ -366,40 +382,43 @@ export default function StudyPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 900, mx: "auto" }}>
-      <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>Study</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+    <Box sx={{ maxWidth: 1000, mx: "auto" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
+        <StyleOutlinedIcon sx={{ fontSize: 32, color: "var(--accent-purple)" }} />
+        <Typography variant="h4" sx={{ fontWeight: 700 }}>Study Dashboard</Typography>
+      </Box>
+      <Typography variant="body1" color="text.secondary" sx={{ mb: 4, ml: 5.5 }}>
         Spaced repetition for long-term retention
       </Typography>
 
       {stats && (
-        <Box sx={{ display: "flex", gap: 1.5, mb: 3, flexWrap: "wrap" }}>
+        <Box sx={{ display: "flex", gap: 2, mb: 4, flexWrap: "wrap" }}>
           {stats.due_now > 0 && (
-            <Paper sx={{ p: 2, borderRadius: 2, flex: "1 1 140px", minWidth: 140, textAlign: "center", bgcolor: "rgba(255,152,0,0.08)", border: "1px solid rgba(255,152,0,0.3)" }}>
-              <Typography variant="h4" sx={{ fontWeight: 700, color: "#ff9800" }}>{stats.due_now}</Typography>
-              <Typography variant="caption" color="text.secondary">Due Now</Typography>
+            <Paper className="glass-card" sx={{ p: 3, borderRadius: "16px", flex: "1 1 140px", minWidth: 140, borderBottom: "3px solid var(--accent-warning)" }}>
+              <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", mb: 1, display: "block" }}>Due Now</Typography>
+              <Typography variant="h3" sx={{ fontWeight: 800, color: "#f59e0b" }}>{stats.due_now}</Typography>
             </Paper>
           )}
           {stats.new_cards > 0 && (
-            <Paper sx={{ p: 2, borderRadius: 2, flex: "1 1 140px", minWidth: 140, textAlign: "center", bgcolor: "rgba(33,150,243,0.08)", border: "1px solid rgba(33,150,243,0.3)" }}>
-              <Typography variant="h4" sx={{ fontWeight: 700, color: "#2196f3" }}>{stats.new_cards}</Typography>
-              <Typography variant="caption" color="text.secondary">New Cards</Typography>
+            <Paper className="glass-card" sx={{ p: 3, borderRadius: "16px", flex: "1 1 140px", minWidth: 140, borderBottom: "3px solid var(--accent-blue)" }}>
+              <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", mb: 1, display: "block" }}>New Cards</Typography>
+              <Typography variant="h3" sx={{ fontWeight: 800, color: "#38bdf8" }}>{stats.new_cards}</Typography>
             </Paper>
           )}
-          <Paper sx={{ p: 2, borderRadius: 2, flex: "1 1 140px", minWidth: 140, textAlign: "center" }}>
-            <Typography variant="h4" sx={{ fontWeight: 700 }}>{stats.total_cards}</Typography>
-            <Typography variant="caption" color="text.secondary">Total Cards</Typography>
+          <Paper className="glass-card" sx={{ p: 3, borderRadius: "16px", flex: "1 1 140px", minWidth: 140 }}>
+            <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", mb: 1, display: "block" }}>Total Cards</Typography>
+            <Typography variant="h3" sx={{ fontWeight: 800 }}>{stats.total_cards}</Typography>
           </Paper>
           {stats.streak_days > 0 && (
-            <Paper sx={{ p: 2, borderRadius: 2, flex: "1 1 140px", minWidth: 140, textAlign: "center", bgcolor: "rgba(76,175,80,0.08)", border: "1px solid rgba(76,175,80,0.3)" }}>
-              <Typography variant="h4" sx={{ fontWeight: 700, color: "#4caf50" }}>{stats.streak_days}</Typography>
-              <Typography variant="caption" color="text.secondary">Day Streak</Typography>
+            <Paper className="glass-card" sx={{ p: 3, borderRadius: "16px", flex: "1 1 140px", minWidth: 140, borderBottom: "3px solid var(--accent-success)" }}>
+              <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", mb: 1, display: "block" }}>Day Streak</Typography>
+              <Typography variant="h3" sx={{ fontWeight: 800, color: "#22c55e" }}>{stats.streak_days}</Typography>
             </Paper>
           )}
           {stats.reviews_today > 0 && (
-            <Paper sx={{ p: 2, borderRadius: 2, flex: "1 1 140px", minWidth: 140, textAlign: "center" }}>
-              <Typography variant="h4" sx={{ fontWeight: 700 }}>{stats.retention_rate}%</Typography>
-              <Typography variant="caption" color="text.secondary">Retention Today</Typography>
+            <Paper className="glass-card" sx={{ p: 3, borderRadius: "16px", flex: "1 1 140px", minWidth: 140 }}>
+              <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", mb: 1, display: "block" }}>Retention Today</Typography>
+              <Typography variant="h3" sx={{ fontWeight: 800 }}>{stats.retention_rate}%</Typography>
             </Paper>
           )}
         </Box>
@@ -412,7 +431,7 @@ export default function StudyPage() {
           fullWidth
           startIcon={<SchoolOutlinedIcon />}
           onClick={startStudy}
-          sx={{ mb: 1.5, py: 1.5, borderRadius: 2 }}
+          sx={{ mb: 2, py: 2, borderRadius: "16px", fontSize: "1.1rem", background: "var(--gradient-primary)", boxShadow: "0 8px 24px rgba(139,92,246,0.25)" }}
         >
           Start Study Session ({stats.due_now} due + {stats.new_cards} new)
         </Button>
@@ -425,21 +444,22 @@ export default function StudyPage() {
           fullWidth
           startIcon={<QuizOutlinedIcon />}
           onClick={() => navigate("/quiz")}
-          sx={{ mb: 3, py: 1.5, borderRadius: 2 }}
+          sx={{ mb: 4, py: 2, borderRadius: "16px", fontSize: "1.1rem", border: "1px dashed var(--border)", bgcolor: "rgba(255,255,255,0.02)" }}
         >
           Quiz Weak Areas
         </Button>
       )}
 
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Article Decks</Typography>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, mt: 4 }}>
+        <Typography variant="h5" sx={{ fontWeight: 700 }}>Article Decks</Typography>
         {decks.some((d) => d.total === 0) && (
           <Button
             size="small"
-            variant="outlined"
-            startIcon={generatingAll ? <CircularProgress size={14} /> : <SchoolOutlinedIcon />}
+            variant="contained"
+            startIcon={generatingAll ? <CircularProgress size={14} color="inherit" /> : <StyleOutlinedIcon />}
             onClick={handleGenerateAll}
             disabled={generatingAll}
+            sx={{ borderRadius: "8px", background: "var(--gradient-primary)" }}
           >
             {generatingAll ? "Queuing..." : "Generate All Missing"}
           </Button>
@@ -447,60 +467,57 @@ export default function StudyPage() {
       </Box>
 
       {decks.length === 0 && (
-        <Paper sx={{ p: 4, textAlign: "center", borderRadius: 3 }}>
-          <Typography color="text.secondary">
+        <Paper className="glass-panel" sx={{ p: 6, textAlign: "center", borderRadius: "16px" }}>
+          <StyleOutlinedIcon sx={{ fontSize: 48, color: "text.disabled", mb: 2 }} />
+          <Typography color="text.secondary" sx={{ fontSize: "1.1rem" }}>
             No articles yet. Add articles and flashcards will be auto-generated.
           </Typography>
         </Paper>
       )}
 
-      {decks.map((deck) => (
-        <Paper
-          key={deck.article_id}
-          variant="outlined"
-          sx={{ p: 2, mb: 1.5, borderRadius: 2, transition: "all 0.15s", "&:hover": { borderColor: "primary.main", boxShadow: 1 } }}
-        >
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Box sx={{ flex: 1, mr: 2 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2 }}>
+        {decks.map((deck) => (
+          <Paper
+            key={deck.article_id}
+            className="glass-card"
+            sx={{ p: 3, borderRadius: "16px", display: "flex", flexDirection: "column", transition: "transform 0.2s", "&:hover": { transform: "translateY(-2px)", borderColor: "rgba(139,92,246,0.3)" } }}
+          >
+            <Box sx={{ flex: 1 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1, lineHeight: 1.3, color: "text.primary" }}>
                 {deck.title}
               </Typography>
               {deck.total > 0 ? (
                 <>
-                  <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", mb: 1 }}>
-                    {deck.new > 0 && <Chip label={`${deck.new} new`} size="small" variant="outlined" color="info" />}
-                    {deck.learning > 0 && <Chip label={`${deck.learning} learning`} size="small" variant="outlined" color="warning" />}
-                    {deck.review > 0 && <Chip label={`${deck.review} review`} size="small" variant="outlined" color="primary" />}
-                    {deck.mature > 0 && <Chip label={`${deck.mature} mature`} size="small" variant="outlined" color="success" />}
+                  <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", mb: 2 }}>
+                    {deck.new > 0 && <Chip label={`${deck.new} new`} size="small" sx={{ bgcolor: "rgba(56,189,248,0.1)", color: "#38bdf8", fontWeight: 600, border: "none" }} />}
+                    {deck.learning > 0 && <Chip label={`${deck.learning} learning`} size="small" sx={{ bgcolor: "rgba(245,158,11,0.1)", color: "#fbbf24", fontWeight: 600, border: "none" }} />}
+                    {deck.review > 0 && <Chip label={`${deck.review} review`} size="small" sx={{ bgcolor: "rgba(139,92,246,0.1)", color: "#a78bfa", fontWeight: 600, border: "none" }} />}
+                    {deck.mature > 0 && <Chip label={`${deck.mature} mature`} size="small" sx={{ bgcolor: "rgba(34,197,94,0.1)", color: "#4ade80", fontWeight: 600, border: "none" }} />}
                   </Box>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <LinearProgress
                       variant="determinate"
                       value={(deck.mature / deck.total) * 100}
-                      sx={{ flex: 1, borderRadius: 2, height: 6 }}
+                      sx={{ flex: 1, borderRadius: 2, height: 6, bgcolor: "rgba(255,255,255,0.05)", "& .MuiLinearProgress-bar": { background: "var(--gradient-success)" } }}
                     />
-                    <Typography variant="caption" color="text.secondary">
-                      {Math.round((deck.mature / deck.total) * 100)}% mastered
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary" }}>
+                      {Math.round((deck.mature / deck.total) * 100)}%
                     </Typography>
                   </Box>
                 </>
               ) : (
-                <Typography variant="caption" color="text.disabled">No flashcards yet</Typography>
+                <Typography variant="caption" sx={{ color: "text.disabled", fontStyle: "italic", mb: 2, display: "block" }}>No flashcards yet</Typography>
               )}
             </Box>
-            <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            
+            <Box sx={{ display: "flex", gap: 1, alignItems: "center", mt: 3, pt: 2, borderTop: "1px dashed var(--border)" }}>
               {deck.total === 0 ? (
                 <>
                   {activeFlashcardJobs.has(deck.article_id) ? (
                     <Tooltip title="Generation in progress — check the background jobs panel" arrow>
                       <span>
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          disabled
-                          startIcon={<CircularProgress size={14} />}
-                        >
-                          In Progress...
+                        <Button variant="outlined" size="small" disabled startIcon={<CircularProgress size={14} />} sx={{ borderRadius: "8px" }}>
+                          In Progress
                         </Button>
                       </span>
                     </Tooltip>
@@ -511,32 +528,33 @@ export default function StudyPage() {
                       disabled={generatingDeck === deck.article_id}
                       startIcon={generatingDeck === deck.article_id ? <CircularProgress size={14} /> : <SchoolOutlinedIcon />}
                       onClick={() => handleGenerateDeck(deck.article_id)}
+                      sx={{ borderRadius: "8px" }}
                     >
                       {generatingDeck === deck.article_id ? "Queuing..." : "Generate"}
                     </Button>
                   )}
                 </>
               ) : deck.due_now > 0 ? (
-                <Button variant="contained" size="small" onClick={() => startDeckStudy(deck.article_id)}>
+                <Button variant="contained" size="small" onClick={() => startDeckStudy(deck.article_id)} sx={{ borderRadius: "8px", bgcolor: "rgba(245,158,11,0.2)", color: "#fbbf24", border: "1px solid rgba(245,158,11,0.3)", "&:hover": { bgcolor: "rgba(245,158,11,0.3)" } }}>
                   Study ({deck.due_now} due)
                 </Button>
               ) : deck.new > 0 ? (
-                <Button variant="outlined" size="small" onClick={() => startDeckStudy(deck.article_id)}>
+                <Button variant="outlined" size="small" onClick={() => startDeckStudy(deck.article_id)} sx={{ borderRadius: "8px", borderColor: "rgba(56,189,248,0.3)", color: "#38bdf8", "&:hover": { bgcolor: "rgba(56,189,248,0.1)" } }}>
                   Learn New ({deck.new})
                 </Button>
               ) : (
-                <Typography variant="caption" color="text.disabled">
+                <Typography variant="caption" sx={{ color: "text.disabled", fontWeight: 600 }}>
                   All caught up!
                 </Typography>
               )}
               {deck.total > 0 && (
                 <Tooltip title={activeFlashcardJobs.has(deck.article_id) ? "Generation in progress" : "Regenerate flashcards"}>
-                  <span>
+                  <span style={{ marginLeft: "auto" }}>
                     <IconButton
                       size="small"
                       onClick={() => handleGenerateDeck(deck.article_id)}
                       disabled={activeFlashcardJobs.has(deck.article_id)}
-                      sx={{ color: activeFlashcardJobs.has(deck.article_id) ? "text.disabled" : "text.disabled", "&:hover": { color: activeFlashcardJobs.has(deck.article_id) ? "text.disabled" : "primary.main" } }}
+                      sx={{ color: "text.secondary", bgcolor: "rgba(255,255,255,0.02)", "&:hover": { color: "primary.main", bgcolor: "rgba(139,92,246,0.1)" } }}
                     >
                       {activeFlashcardJobs.has(deck.article_id) ? <CircularProgress size={16} /> : <RefreshOutlinedIcon fontSize="small" />}
                     </IconButton>
@@ -544,9 +562,9 @@ export default function StudyPage() {
                 </Tooltip>
               )}
             </Box>
-          </Box>
-        </Paper>
-      ))}
+          </Paper>
+        ))}
+      </Box>
     </Box>
   );
 }

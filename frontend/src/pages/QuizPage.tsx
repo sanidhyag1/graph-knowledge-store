@@ -25,10 +25,6 @@ import Slider from "@mui/material/Slider";
 import Alert from "@mui/material/Alert";
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
-import Dialog from "@mui/material/Dialog";
-import DialogTitle from "@mui/material/DialogTitle";
-import DialogContent from "@mui/material/DialogContent";
-import DialogActions from "@mui/material/DialogActions";
 import Tooltip from "@mui/material/Tooltip";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import QuizOutlinedIcon from "@mui/icons-material/QuizOutlined";
@@ -102,25 +98,30 @@ function ChipInput({
 
   return (
     <Box>
-      <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1.5, color: "text.primary" }}>
         {label}
         {selected.length > 0 && (
-          <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+          <Typography component="span" variant="caption" sx={{ ml: 1, color: "text.secondary", fontWeight: 500 }}>
             ({selected.length} selected)
           </Typography>
         )}
       </Typography>
 
       {selected.length > 0 && (
-        <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", mb: 1 }}>
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 2 }}>
           {selected.map((s) => (
             <Chip
               key={s}
               label={s}
               size="small"
               onDelete={() => remove(s)}
-              color={label === "Topics" ? "primary" : "secondary"}
-              variant="outlined"
+              sx={{ 
+                fontWeight: 600,
+                bgcolor: label === "Topics" ? "rgba(99,102,241,0.15)" : "rgba(139,92,246,0.15)", 
+                color: label === "Topics" ? "#818cf8" : "#a78bfa",
+                border: "none",
+                "& .MuiChip-deleteIcon": { color: label === "Topics" ? "#818cf8" : "#a78bfa" }
+              }}
             />
           ))}
         </Box>
@@ -136,6 +137,7 @@ function ChipInput({
           onFocus={() => { setShowSuggestions(true); handleInput(query); }}
           onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
           placeholder={`Search ${label.toLowerCase()}...`}
+          sx={{ "& .MuiOutlinedInput-root": { borderRadius: "12px", bgcolor: "rgba(255,255,255,0.02)" } }}
           slotProps={{
             input: {
               startAdornment: (
@@ -148,10 +150,11 @@ function ChipInput({
         />
         {showSuggestions && suggestions.length > 0 && (
           <Paper
-            elevation={4}
+            className="glass-card"
+            elevation={8}
             sx={{
-              position: "absolute", zIndex: 20, top: "100%", mt: 0.5,
-              width: "100%", overflow: "hidden", borderRadius: 2,
+              position: "absolute", zIndex: 20, top: "100%", mt: 1,
+              width: "100%", overflow: "hidden", borderRadius: "12px",
               maxHeight: 240, overflowY: "auto",
             }}
           >
@@ -161,12 +164,13 @@ function ChipInput({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => select(s)}
                 sx={{
-                  px: 2, py: 1, cursor: "pointer",
-                  borderBottom: "1px solid", borderColor: "divider",
-                  "&:hover": { bgcolor: "action.hover" },
+                  px: 2, py: 1.5, cursor: "pointer",
+                  borderBottom: "1px solid var(--border)",
+                  "&:last-child": { borderBottom: "none" },
+                  "&:hover": { bgcolor: "rgba(255,255,255,0.05)" },
                 }}
               >
-                <Typography variant="body2">{s}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>{s}</Typography>
               </Box>
             ))}
           </Paper>
@@ -218,7 +222,6 @@ export default function QuizPage() {
   const [history, setHistory] = useState<QuizHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [reviewQuiz, setReviewQuiz] = useState<QuizResponse | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<QuizHistoryItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleteTarget, setBulkDeleteTarget] = useState<"selected" | "all" | null>(null);
 
@@ -238,8 +241,6 @@ export default function QuizPage() {
       setIndexLoading(false);
     });
   }, []);
-
-
 
   useEffect(() => {
     if (tab === 1) loadHistory();
@@ -409,19 +410,6 @@ export default function QuizPage() {
     }
   }
 
-  async function handleDeleteQuiz() {
-    if (!deleteTarget) return;
-    try {
-      await api.deleteQuiz(deleteTarget.quiz_id);
-      setHistory((prev) => prev.filter((h) => h.quiz_id !== deleteTarget.quiz_id));
-      setSelectedIds((prev) => { const n = new Set(prev); n.delete(deleteTarget.quiz_id); return n; });
-      enqueueSnackbar("Quiz deleted", { variant: "success", autoHideDuration: 2000 });
-    } catch {
-      enqueueSnackbar("Failed to delete quiz", { variant: "error" });
-    }
-    setDeleteTarget(null);
-  }
-
   async function handleBulkDelete() {
     try {
       if (bulkDeleteTarget === "all") {
@@ -449,16 +437,16 @@ export default function QuizPage() {
       ...quiz.keywords.map((k) => `keyword: ${k}`),
     ].join(", ");
     return (
-      <Box sx={{ maxWidth: 720 }}>
-        <Box sx={{ mb: 3 }}>
-          <Typography variant="h5" sx={{ fontWeight: 600 }}>
+      <Box sx={{ maxWidth: 800, mx: "auto" }}>
+        <Box sx={{ mb: 4 }}>
+          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, color: "text.primary" }}>
             {quiz.quiz_type === "mcq" ? "Multiple Choice" : quiz.quiz_type === "short_answer" ? "Short Answer" : "Flashcard"} Quiz
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body1" color="text.secondary">
             Based on {quiz.article_count} articles — {filterLabel}
           </Typography>
           {quiz.source_articles && quiz.source_articles.length > 0 && (
-            <Box sx={{ mt: 1, display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+            <Box sx={{ mt: 2, display: "flex", gap: 1, flexWrap: "wrap" }}>
               {quiz.source_articles.map((a) => (
                 <Chip
                   key={a.id}
@@ -466,7 +454,7 @@ export default function QuizPage() {
                   size="small"
                   variant="outlined"
                   onClick={() => window.open(`/article/${a.id}`, "_blank")}
-                  sx={{ cursor: "pointer" }}
+                  sx={{ cursor: "pointer", borderRadius: "8px" }}
                 />
               ))}
             </Box>
@@ -479,20 +467,20 @@ export default function QuizPage() {
 
   if (reviewQuiz) {
     return (
-      <Box sx={{ maxWidth: 720 }}>
-        <Box sx={{ mb: 3, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <Box sx={{ maxWidth: 800, mx: "auto" }}>
+        <Box sx={{ mb: 4, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <Box>
-            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+            <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
               Quiz Review
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body1" color="text.secondary">
               {formatDate(reviewQuiz.completed_at || reviewQuiz.created_at)}
               {reviewQuiz.score !== null && reviewQuiz.score !== undefined && (
                 <> — Score: {reviewQuiz.score}/{reviewQuiz.total}</>
               )}
             </Typography>
           </Box>
-          <Button onClick={() => setReviewQuiz(null)}>Back to History</Button>
+          <Button variant="outlined" onClick={() => setReviewQuiz(null)} sx={{ borderRadius: "12px" }}>Back to History</Button>
         </Box>
         <QuizRunner
           quiz={reviewQuiz}
@@ -505,76 +493,80 @@ export default function QuizPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 720 }}>
-      <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>Quiz</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+    <Box sx={{ maxWidth: 800, mx: "auto" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
+        <QuizOutlinedIcon sx={{ fontSize: 32, color: "var(--accent-purple)" }} />
+        <Typography variant="h4" sx={{ fontWeight: 700 }}>Quiz Generator</Typography>
+      </Box>
+      <Typography variant="body1" color="text.secondary" sx={{ mb: 4, ml: 5.5 }}>
         Test your understanding with AI-generated questions from your articles
       </Typography>
 
-      <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)}>
+      <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 4 }}>
+        <Tabs 
+          value={tab} 
+          onChange={(_, v) => setTab(v)}
+          sx={{ "& .MuiTab-root": { fontWeight: 600, fontSize: "1rem", textTransform: "none" } }}
+        >
           <Tab icon={<QuizOutlinedIcon />} iconPosition="start" label="New Quiz" />
-          <Tab icon={<HistoryOutlinedIcon />} iconPosition="start" label={`Available Quizzes & History${history.length ? ` (${history.length})` : ""}`} />
+          <Tab icon={<HistoryOutlinedIcon />} iconPosition="start" label={`History${history.length ? ` (${history.length})` : ""}`} />
         </Tabs>
       </Box>
 
       {tab === 0 && (
         <>
           {isGenerating && (
-            <Paper sx={{ p: 3, borderRadius: 3, mb: 3, textAlign: "center" }}>
-              <CircularProgress size={32} sx={{ mb: 2 }} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
-                Generating quiz questions...
+            <Paper className="glass-card" sx={{ p: 5, borderRadius: "24px", mb: 4, textAlign: "center", border: "1px solid var(--accent-purple)" }}>
+              <CircularProgress size={48} sx={{ mb: 3, color: "var(--accent-purple)" }} />
+              <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+                Generating your custom quiz...
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
                 Question {progress} of {total} ready
               </Typography>
-              <Box sx={{ width: "100%", maxWidth: 400, mx: "auto" }}>
+              <Box sx={{ width: "100%", maxWidth: 500, mx: "auto" }}>
                 <LinearProgress
                   variant="determinate"
                   value={total > 0 ? (progress / total) * 100 : 0}
-                  sx={{ borderRadius: 4, height: 8 }}
+                  sx={{ borderRadius: 4, height: 10, bgcolor: "rgba(255,255,255,0.05)", "& .MuiLinearProgress-bar": { background: "var(--gradient-primary)" } }}
                 />
               </Box>
-              <Typography variant="caption" color="text.disabled" sx={{ display: "block", mt: 1.5 }}>
+              <Typography variant="caption" color="text.disabled" sx={{ display: "block", mt: 2, fontWeight: 500 }}>
                 You can navigate away — generation continues in the background.
               </Typography>
             </Paper>
           )}
 
-          <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 2 }}>
-              Quiz Source
+          <Paper className="glass-panel" sx={{ p: 4, borderRadius: "24px", mb: 4 }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, mb: 3 }}>
+              1. Select Source Material
             </Typography>
             <RadioGroup
               row
               value={sourceType}
-              onChange={(e) => setSourceType(e.target.value as any)}
-              sx={{ mb: 2 }}
+              onChange={(e) => setSourceType(e.target.value as "tags" | "articles")}
+              sx={{ mb: 3 }}
             >
-              <FormControlLabel value="tags" control={<Radio size="small" />} label={<Typography variant="body2">Topics & Keywords</Typography>} />
-              <FormControlLabel value="articles" control={<Radio size="small" />} label={<Typography variant="body2">Select Articles</Typography>} />
+              <FormControlLabel value="tags" control={<Radio />} label={<Typography variant="body1" sx={{ fontWeight: 500 }}>Topics & Keywords</Typography>} />
+              <FormControlLabel value="articles" control={<Radio />} label={<Typography variant="body1" sx={{ fontWeight: 500 }}>Select Specific Articles</Typography>} sx={{ ml: 2 }} />
             </RadioGroup>
 
             {sourceType === "tags" && (
-              <>
-                <Box sx={{ mb: 3 }}>
-                  <ChipInput label="Topics" available={topics} selected={selectedTopics} onChange={setSelectedTopics} />
-                </Box>
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                <ChipInput label="Topics" available={topics} selected={selectedTopics} onChange={setSelectedTopics} />
                 <ChipInput label="Keywords" available={keywords} selected={selectedKeywords} onChange={setSelectedKeywords} />
                 {!selectedTopics.length && !selectedKeywords.length && !indexLoading && (
-                  <Typography variant="caption" color="text.disabled" sx={{ display: "block", mt: 1.5 }}>
-                    Select at least one topic or keyword to generate a quiz
+                  <Typography variant="caption" sx={{ color: "warning.main", fontWeight: 500, display: "flex", alignItems: "center", gap: 0.5 }}>
+                    <Alert severity="warning" sx={{ py: 0, bgcolor: "transparent", color: "inherit", ".MuiAlert-icon": { color: "inherit" } }}>
+                      Select at least one topic or keyword to generate a quiz
+                    </Alert>
                   </Typography>
                 )}
-              </>
+              </Box>
             )}
 
             {sourceType === "articles" && (
               <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
-                  Select Articles
-                </Typography>
                 <Autocomplete
                   multiple
                   options={allArticles}
@@ -583,98 +575,95 @@ export default function QuizPage() {
                   onChange={(_, newValue) => setSelectedArticles(newValue)}
                   isOptionEqualToValue={(option, value) => option.id === value.id}
                   renderInput={(params) => (
-                    <TextField {...params} size="small" placeholder="Search articles..." />
+                    <TextField {...params} placeholder="Search articles..." sx={{ "& .MuiOutlinedInput-root": { borderRadius: "12px", bgcolor: "rgba(255,255,255,0.02)" } }} />
                   )}
-                  renderTags={(value, getTagProps) =>
-                    value.map((option, index) => {
-                      const { key, ...tagProps } = getTagProps({ index });
-                      return <Chip variant="outlined" label={option.title} size="small" key={key} {...tagProps} />;
-                    })
-                  }
+                  sx={{ "& .MuiChip-root": { borderRadius: "8px", fontWeight: 600 } }}
                 />
               </Box>
             )}
           </Paper>
 
-          <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1.5 }}>Quiz type</Typography>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+          <Paper className="glass-panel" sx={{ p: 4, borderRadius: "24px", mb: 4 }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, mb: 3 }}>
+              2. Quiz Format
+            </Typography>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr 1fr" }, gap: 2 }}>
               {QUIZ_TYPES.map((qt) => (
                 <Paper
                   key={qt.value}
                   variant="outlined"
                   onClick={() => setQuizType(qt.value)}
                   sx={{
-                    p: 2, cursor: "pointer", borderRadius: 2,
-                    borderColor: quizType === qt.value ? "primary.main" : "divider",
-                    bgcolor: quizType === qt.value ? "action.selected" : "transparent",
-                    transition: "all 0.15s",
-                    "&:hover": { borderColor: "primary.light" },
+                    p: 3, cursor: "pointer", borderRadius: "16px",
+                    border: quizType === qt.value ? "2px solid var(--accent-purple)" : "1px solid var(--border)",
+                    bgcolor: quizType === qt.value ? "rgba(139,92,246,0.1)" : "rgba(255,255,255,0.02)",
+                    transition: "all 0.2s",
+                    "&:hover": { borderColor: "primary.main", transform: "translateY(-2px)" },
                   }}
                 >
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{qt.label}</Typography>
-                  <Typography variant="caption" color="text.secondary">{qt.description}</Typography>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>{qt.label}</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.5 }}>{qt.description}</Typography>
                 </Paper>
               ))}
             </Box>
           </Paper>
 
-          <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
-              Number of questions: {numQuestions}
+          <Paper className="glass-panel" sx={{ p: 4, borderRadius: "24px", mb: 4 }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+              3. Number of questions: {numQuestions}
             </Typography>
-            <Slider
-              value={numQuestions}
-              onChange={(_, v) => setNumQuestions(v as number)}
-              min={3} max={15} step={1}
-              marks={[{ value: 3, label: "3" }, { value: 5, label: "5" }, { value: 10, label: "10" }, { value: 15, label: "15" }]}
-              valueLabelDisplay="auto"
-              sx={{ mt: 1 }}
-            />
+            <Box sx={{ px: 2 }}>
+              <Slider
+                value={numQuestions}
+                onChange={(_, v) => setNumQuestions(v as number)}
+                min={3} max={15} step={1}
+                marks={[{ value: 3, label: "3" }, { value: 5, label: "5" }, { value: 10, label: "10" }, { value: 15, label: "15" }]}
+                valueLabelDisplay="auto"
+                sx={{ mt: 2, color: "var(--accent-blue)" }}
+              />
+            </Box>
           </Paper>
 
-          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          {error && <Alert severity="error" sx={{ mb: 3, borderRadius: "12px" }}>{error}</Alert>}
 
-          <Button
-            variant="contained"
-            size="large"
-            fullWidth
-            startIcon={isGenerating ? <CircularProgress size={18} color="inherit" /> : <QuizOutlinedIcon />}
-            onClick={handleGenerate}
-            disabled={isGenerating || (sourceType === "tags" && !selectedTopics.length && !selectedKeywords.length) || (sourceType === "articles" && !selectedArticles.length)}
-            sx={{ py: 1.5, borderRadius: 2, mb: 1.5 }}
-          >
-            {isGenerating ? `Generating (${progress}/${total})...` : "Generate Quiz"}
-          </Button>
+          <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={isGenerating ? <CircularProgress size={18} color="inherit" /> : <QuizOutlinedIcon />}
+              onClick={handleGenerate}
+              disabled={isGenerating || (sourceType === "tags" && !selectedTopics.length && !selectedKeywords.length) || (sourceType === "articles" && !selectedArticles.length)}
+              sx={{ flex: 1, minWidth: 250, py: 2, borderRadius: "16px", fontSize: "1.1rem", background: "var(--gradient-primary)", boxShadow: "0 8px 24px rgba(139,92,246,0.3)" }}
+            >
+              {isGenerating ? `Generating (${progress}/${total})...` : "Generate Quiz"}
+            </Button>
 
-          <Button
-            variant="outlined"
-            size="large"
-            fullWidth
-            startIcon={isGenerating ? <CircularProgress size={18} /> : <SchoolOutlinedIcon />}
-            onClick={handleWeakAreas}
-            disabled={isGenerating}
-            sx={{ py: 1.5, borderRadius: 2 }}
-          >
-            {isGenerating ? "Generating..." : "Quiz Weak Areas"}
-          </Button>
-          <Typography variant="caption" color="text.disabled" sx={{ display: "block", mt: 1, textAlign: "center" }}>
-            Generates MCQs focused on flashcard concepts you struggle with most
-          </Typography>
+            <Button
+              variant="outlined"
+              size="large"
+              startIcon={isGenerating ? <CircularProgress size={18} /> : <SchoolOutlinedIcon />}
+              onClick={handleWeakAreas}
+              disabled={isGenerating}
+              sx={{ flex: 1, minWidth: 250, py: 2, borderRadius: "16px", fontSize: "1.1rem", border: "2px solid var(--border)", "&:hover": { borderWidth: 2, borderColor: "var(--accent-purple)" } }}
+            >
+              {isGenerating ? "Generating..." : "Quiz Weak Areas"}
+            </Button>
+          </Box>
         </>
       )}
 
       {tab === 1 && (
-        <>
-          {historyLoading && <Box sx={{ textAlign: "center", py: 4 }}><CircularProgress /></Box>}
+        <Box>
+          {historyLoading && <Box sx={{ textAlign: "center", py: 8 }}><CircularProgress color="primary" /></Box>}
           {!historyLoading && history.length === 0 && (
-            <Paper sx={{ p: 4, textAlign: "center", borderRadius: 3 }}>
-              <Typography color="text.secondary">No quiz history yet. Generate your first quiz!</Typography>
+            <Paper className="glass-panel" sx={{ p: 6, textAlign: "center", borderRadius: "24px" }}>
+              <HistoryOutlinedIcon sx={{ fontSize: 48, color: "text.disabled", mb: 2 }} />
+              <Typography color="text.secondary" sx={{ fontSize: "1.1rem" }}>No quiz history yet. Generate your first quiz!</Typography>
             </Paper>
           )}
           {!historyLoading && history.length > 0 && (
             <>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 3, p: 2, borderRadius: "16px", bgcolor: "rgba(255,255,255,0.02)" }}>
                 <Button
                   size="small"
                   variant="outlined"
@@ -683,18 +672,20 @@ export default function QuizPage() {
                     if (allSelected) setSelectedIds(new Set());
                     else setSelectedIds(new Set(history.map((h) => h.quiz_id)));
                   }}
+                  sx={{ borderRadius: "8px" }}
                 >
                   {allSelected ? "Deselect All" : "Select All"}
                 </Button>
                 {selectedIds.size > 0 && (
                   <Button
                     size="small"
-                    variant="outlined"
+                    variant="contained"
                     color="error"
                     startIcon={<DeleteOutlinedIcon />}
-                    onClick={() => setBulkDeleteTarget("selected")}
+                    onClick={() => handleBulkDelete()}
+                    sx={{ borderRadius: "8px" }}
                   >
-                    Delete Selected ({selectedIds.size})
+                    Delete ({selectedIds.size})
                   </Button>
                 )}
                 <Box sx={{ flex: 1 }} />
@@ -704,154 +695,99 @@ export default function QuizPage() {
                     variant="outlined"
                     color="error"
                     startIcon={<DeleteSweepOutlinedIcon />}
-                    onClick={() => setBulkDeleteTarget("all")}
+                    onClick={() => handleBulkDelete()}
+                    sx={{ borderRadius: "8px" }}
                   >
                     Delete All
                   </Button>
                 </Tooltip>
               </Box>
 
-              {history.map((item) => {
-                const checked = selectedIds.has(item.quiz_id);
-                return (
-                  <Paper
-                    key={item.quiz_id}
-                    variant="outlined"
-                    sx={{
-                      p: 2, mb: 1.5, borderRadius: 2,
-                      borderColor: checked ? "primary.main" : undefined,
-                      bgcolor: checked ? "action.selected" : undefined,
-                      transition: "all 0.15s",
-                      "&:hover": { borderColor: "primary.main", boxShadow: 1 },
-                    }}
-                  >
-                    <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
-                      <Checkbox
-                        checked={checked}
-                        onChange={() => {
-                          setSelectedIds((prev) => {
-                            const n = new Set(prev);
-                            if (n.has(item.quiz_id)) n.delete(item.quiz_id);
-                            else n.add(item.quiz_id);
-                            return n;
-                          });
-                        }}
-                        sx={{ mt: -0.5 }}
-                      />
-                      <Box
-                        sx={{ flex: 1, cursor: "pointer" }}
-                        onClick={() => handleReview(item)}
-                      >
-                        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <Box>
-                            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                              <QuizTypeLabel type={item.quiz_type} />
-                              <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1.5 }}>
-                                {item.num_questions} questions — {item.article_count} articles
-                              </Typography>
-                            </Typography>
-                            <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", mt: 0.5 }}>
-                              {item.topics[0] === "weak-areas" ? (
-                                <Chip label="Weak Areas" size="small" variant="outlined" color="warning" />
-                              ) : (
-                                <>
-                                  {item.topics.slice(0, 3).map((t) => (
-                                    <Chip key={t} label={t} size="small" variant="outlined" color="primary" />
-                                  ))}
-                                  {item.topics.length > 3 && (
-                                    <Chip label={`+${item.topics.length - 3}`} size="small" variant="outlined" />
-                                  )}
-                                </>
-                              )}
-                            </Box>
-                            {item.source_articles && item.source_articles.length > 0 && (
-                              <Box sx={{ mt: 1 }}>
-                                <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
-                                  {item.source_articles.map((a) => (
-                                    <Chip 
-                                      key={a.id} 
-                                      label={a.title} 
-                                      size="small" 
-                                      variant="outlined" 
-                                      sx={{ maxWidth: 200 }} 
-                                      onClick={(e) => { e.stopPropagation(); window.open(`/article/${a.id}`, "_blank"); }}
-                                    />
-                                  ))}
-                                </Box>
-                              </Box>
-                            )}
-                          </Box>
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                            <Box sx={{ textAlign: "right" }}>
-                              {item.status === "completed" && item.score !== null ? (
-                                <Typography variant="h6" sx={{ fontWeight: 700, color: (item.score / item.num_questions) >= 0.8 ? "#4caf50" : (item.score / item.num_questions) >= 0.5 ? "warning.main" : "#ef5350" }}>
-                                  {item.score}/{item.total}
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                {history.map((item) => {
+                  const checked = selectedIds.has(item.quiz_id);
+                  return (
+                    <Paper
+                      key={item.quiz_id}
+                      className="glass-card"
+                      sx={{
+                        p: 3, borderRadius: "16px",
+                        border: checked ? "2px solid var(--accent-purple)" : "1px solid var(--border)",
+                        bgcolor: checked ? "rgba(139,92,246,0.05)" : "transparent",
+                        transition: "all 0.2s",
+                        "&:hover": { borderColor: "primary.main", transform: "translateY(-2px)" },
+                      }}
+                    >
+                      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
+                        <Checkbox
+                          checked={checked}
+                          onChange={() => {
+                            setSelectedIds((prev) => {
+                              const n = new Set(prev);
+                              if (n.has(item.quiz_id)) n.delete(item.quiz_id);
+                              else n.add(item.quiz_id);
+                              return n;
+                            });
+                          }}
+                          sx={{ mt: -0.5, p: 0.5 }}
+                        />
+                        <Box sx={{ flex: 1, cursor: "pointer" }} onClick={() => handleReview(item)}>
+                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                            <Box>
+                              <Typography variant="h6" sx={{ fontWeight: 700, mb: 1, display: "flex", alignItems: "center", gap: 1 }}>
+                                <QuizTypeLabel type={item.quiz_type} />
+                                <Typography component="span" variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+                                  • {item.num_questions} Qs • {item.article_count} Articles
                                 </Typography>
+                              </Typography>
+                              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 1 }}>
+                                {item.topics[0] === "weak-areas" ? (
+                                  <Chip label="Weak Areas" size="small" sx={{ bgcolor: "rgba(245,158,11,0.15)", color: "#fbbf24", fontWeight: 600, border: "none" }} />
+                                ) : (
+                                  <>
+                                    {item.topics.slice(0, 3).map((t) => (
+                                      <Chip key={t} label={t} size="small" sx={{ bgcolor: "rgba(99,102,241,0.15)", color: "#818cf8", fontWeight: 600, border: "none" }} />
+                                    ))}
+                                    {item.topics.length > 3 && (
+                                      <Chip label={`+${item.topics.length - 3}`} size="small" variant="outlined" sx={{ fontWeight: 600 }} />
+                                    )}
+                                  </>
+                                )}
+                              </Box>
+                            </Box>
+                            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1 }}>
+                              {item.status === "completed" && item.score !== null ? (
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                  <Typography variant="h5" sx={{ fontWeight: 800, color: (item.score / item.num_questions) >= 0.8 ? "#4ade80" : (item.score / item.num_questions) >= 0.5 ? "#fbbf24" : "#f87171" }}>
+                                    {item.score}<span style={{ fontSize: "0.7em", opacity: 0.7 }}>/{item.total}</span>
+                                  </Typography>
+                                </Box>
                               ) : (
-                                <Chip label="Not taken" size="small" variant="outlined" color="warning" />
+                                <Chip label="Not taken" size="small" sx={{ bgcolor: "rgba(255,255,255,0.1)", fontWeight: 600, border: "none" }} />
                               )}
-                              <Typography variant="caption" color="text.disabled" sx={{ display: "flex", alignItems: "center", gap: 0.5, justifyContent: "flex-end", mt: 0.5 }}>
-                                <AccessTimeOutlinedIcon sx={{ fontSize: 12 }} />
+                              <Typography variant="caption" sx={{ color: "text.disabled", display: "flex", alignItems: "center", gap: 0.5, fontWeight: 500 }}>
+                                <AccessTimeOutlinedIcon sx={{ fontSize: 14 }} />
                                 {formatDate(item.created_at)}
                               </Typography>
+                              <Box sx={{ display: "flex", gap: 1, mt: 1 }}>
+                                <Tooltip title="Retake Quiz">
+                                  <IconButton size="small" onClick={(e) => handleRetake(item, e)} sx={{ color: "primary.main", bgcolor: "rgba(99,102,241,0.1)" }}>
+                                    <ReplayOutlinedIcon fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
+                              </Box>
                             </Box>
-                            <IconButton
-                              size="small"
-                              onClick={(e) => handleRetake(item, e)}
-                              sx={{ color: "primary.main", "&:hover": { color: "primary.dark", bgcolor: "primary.light", opacity: 0.2 } }}
-                            >
-                              <Tooltip title="Retake Quiz">
-                                <ReplayOutlinedIcon fontSize="small" />
-                              </Tooltip>
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={(e) => { e.stopPropagation(); setDeleteTarget(item); }}
-                              sx={{ color: "text.disabled", "&:hover": { color: "error.main" } }}
-                            >
-                              <DeleteOutlinedIcon fontSize="small" />
-                            </IconButton>
                           </Box>
                         </Box>
                       </Box>
-                    </Box>
-                  </Paper>
-                );
-              })}
+                    </Paper>
+                  );
+                })}
+              </Box>
             </>
           )}
-        </>
+        </Box>
       )}
-
-      <Dialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)}>
-        <DialogTitle>Delete Quiz?</DialogTitle>
-        <DialogContent>
-          <Typography>
-            This will permanently delete this {deleteTarget?.num_questions}-question {deleteTarget?.quiz_type === "mcq" ? "multiple choice" : deleteTarget?.quiz_type === "short_answer" ? "short answer" : "flashcard"} quiz.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
-          <Button onClick={handleDeleteQuiz} color="error" variant="contained">Delete</Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={!!bulkDeleteTarget} onClose={() => setBulkDeleteTarget(null)}>
-        <DialogTitle>
-          {bulkDeleteTarget === "all" ? "Delete All Quizzes?" : `Delete ${selectedIds.size} Selected Quiz(zes)?`}
-        </DialogTitle>
-        <DialogContent>
-          <Typography>
-            {bulkDeleteTarget === "all"
-              ? "This will permanently delete ALL quizzes. This cannot be undone."
-              : `This will permanently delete ${selectedIds.size} selected quiz(zes). This cannot be undone.`}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setBulkDeleteTarget(null)}>Cancel</Button>
-          <Button onClick={handleBulkDelete} color="error" variant="contained">Delete</Button>
-        </DialogActions>
-      </Dialog>
     </Box>
   );
 }

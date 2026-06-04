@@ -2,7 +2,7 @@ import json
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -115,7 +115,7 @@ async def ask(session: AsyncSession, query: str, session_id: str | None = None) 
         from functools import partial
         import asyncio
 
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         answer = await loop.run_in_executor(
             None, partial(generate_answer, query, articles, history)
         )
@@ -184,10 +184,10 @@ async def save_messages(session: AsyncSession, session_id: str, query: str, answ
     session.add(ChatMessage(session_id=session_id, role="user", content=query))
     session.add(ChatMessage(session_id=session_id, role="assistant", content=answer, sources=sources))
 
-    count = (await session.execute(
-        select(ChatMessage).where(ChatMessage.session_id == session_id)
-    )).scalars().all()
-    if len(count) <= 2:
+    msg_count = (await session.execute(
+        select(func.count()).select_from(ChatMessage).where(ChatMessage.session_id == session_id)
+    )).scalar() or 0
+    if msg_count <= 2:
         chat_session.title = query[:200]
         session.add(chat_session)
 

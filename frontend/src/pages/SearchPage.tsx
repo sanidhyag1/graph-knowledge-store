@@ -7,18 +7,16 @@ import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
 import InputAdornment from "@mui/material/InputAdornment";
 import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
 import CardActionArea from "@mui/material/CardActionArea";
 import Chip from "@mui/material/Chip";
 import Box from "@mui/material/Box";
-import Radio from "@mui/material/Radio";
-import RadioGroup from "@mui/material/RadioGroup";
-import FormControlLabel from "@mui/material/FormControlLabel";
 import CircularProgress from "@mui/material/CircularProgress";
+import Paper from "@mui/material/Paper";
 
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
+import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -107,129 +105,201 @@ export default function SearchPage() {
   const pagedResults = allResults.slice(offset, offset + pageSize);
 
   return (
-    <Box sx={{ maxWidth: 720 }}>
-      <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>Search</Typography>
+    <Box sx={{ maxWidth: 800, mx: "auto" }}>
+      <Box sx={{ mb: 6, textAlign: "center", pt: 4 }}>
+        <Typography variant="h3" sx={{ fontWeight: 800, mb: 2, background: "var(--gradient-primary)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+          Knowledge Search
+        </Typography>
+        <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 500, mx: "auto", mb: 4 }}>
+          Search across all your notes, articles, and concepts.
+        </Typography>
 
-      <Box component="form" onSubmit={handleSearch} sx={{ mb: 3 }}>
-        <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
+        <Box component="form" onSubmit={handleSearch} sx={{ position: "relative", maxWidth: 600, mx: "auto" }}>
           <TextField
             fullWidth
-            size="small"
             value={query}
             onChange={(e) => handleInputChange(e.target.value)}
-            placeholder="Search articles..."
+            placeholder="Search for anything..."
             autoFocus
+            sx={{
+              "& .MuiOutlinedInput-root": { 
+                borderRadius: "24px", 
+                bgcolor: "rgba(255,255,255,0.03)", 
+                backdropFilter: "blur(12px)",
+                border: "1px solid var(--border)",
+                pr: 1,
+                pl: 2,
+                py: 1,
+                fontSize: "1.1rem",
+                transition: "all 0.3s",
+                "&:hover": { borderColor: "rgba(255,255,255,0.2)" },
+                "&.Mui-focused": { borderColor: "var(--accent-purple)", boxShadow: "0 0 20px rgba(139, 92, 246, 0.2)" },
+              },
+              "& .MuiOutlinedInput-notchedOutline": { border: "none" }
+            }}
             slotProps={{
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
-                    <SearchOutlinedIcon fontSize="small" />
+                    <SearchOutlinedIcon sx={{ color: "text.secondary", fontSize: 28 }} />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <Button 
+                      type="submit" 
+                      variant="contained" 
+                      disabled={searching || !query.trim()}
+                      sx={{ borderRadius: "16px", px: 3, py: 1, background: "var(--gradient-primary)", textTransform: "none", fontSize: "1rem" }}
+                    >
+                      {searching ? <CircularProgress size={24} color="inherit" /> : "Search"}
+                    </Button>
                   </InputAdornment>
                 ),
               },
             }}
           />
-          <Button type="submit" variant="contained" disabled={searching || !query.trim()}>
-            {searching ? "Searching..." : "Search"}
-          </Button>
+
+          <Box sx={{ display: "flex", justifyContent: "center", gap: 2, mt: 3 }}>
+            <Button
+              variant={mode === "semantic" ? "contained" : "outlined"}
+              size="small"
+              onClick={() => setMode("semantic")}
+              startIcon={<StorageOutlinedIcon />}
+              sx={{ 
+                borderRadius: "20px", px: 2,
+                bgcolor: mode === "semantic" ? "rgba(139,92,246,0.2)" : "transparent",
+                color: mode === "semantic" ? "#a78bfa" : "text.secondary",
+                borderColor: mode === "semantic" ? "rgba(139,92,246,0.5)" : "var(--border)",
+                "&:hover": { bgcolor: "rgba(139,92,246,0.1)", borderColor: "rgba(139,92,246,0.5)" }
+              }}
+            >
+              Semantic Search
+            </Button>
+            <Button
+              variant={mode === "hybrid" ? "contained" : "outlined"}
+              size="small"
+              onClick={() => setMode("hybrid")}
+              startIcon={<AutoAwesomeOutlinedIcon />}
+              sx={{ 
+                borderRadius: "20px", px: 2,
+                bgcolor: mode === "hybrid" ? "rgba(56,189,248,0.2)" : "transparent",
+                color: mode === "hybrid" ? "#38bdf8" : "text.secondary",
+                borderColor: mode === "hybrid" ? "rgba(56,189,248,0.5)" : "var(--border)",
+                "&:hover": { bgcolor: "rgba(56,189,248,0.1)", borderColor: "rgba(56,189,248,0.5)" }
+              }}
+            >
+              Hybrid (Semantic + Graph)
+            </Button>
+          </Box>
+
+          {suggestions.length > 0 && !searched && (
+            <Paper
+              className="glass-card"
+              sx={{
+                position: "absolute", zIndex: 20, top: "100%", left: 0, right: 0, mt: 2,
+                overflow: "hidden", borderRadius: "16px",
+                maxHeight: 400, overflowY: "auto", textAlign: "left",
+                border: "1px solid var(--border)",
+                boxShadow: "0 10px 40px rgba(0,0,0,0.5)",
+              }}
+            >
+              <Box sx={{ p: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid var(--border)", bgcolor: "rgba(255,255,255,0.02)" }}>
+                <BoltOutlinedIcon sx={{ fontSize: 18 }} color="warning" />
+                <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: "0.1em", color: "text.secondary" }}>
+                  QUICK MATCHES
+                </Typography>
+              </Box>
+              <Box sx={{ display: "flex", flexDirection: "column" }}>
+                {suggestions.map((s) => (
+                  <CardActionArea 
+                    key={s.id} 
+                    component={Link} 
+                    to={`/article/${s.id}`} 
+                    sx={{ p: 2, borderBottom: "1px solid rgba(255,255,255,0.05)", "&:last-child": { borderBottom: "none" }, "&:hover": { bgcolor: "rgba(255,255,255,0.03)" } }}
+                  >
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>{s.title}</Typography>
+                    {s.summary && (
+                      <Typography variant="body2" color="text.secondary" sx={{ display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden", mb: 1 }}>
+                        {s.summary}
+                      </Typography>
+                    )}
+                    {s.keywords.length > 0 && (
+                      <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+                        {s.keywords.slice(0, 4).map((k) => (
+                          <Chip key={k} label={k} size="small" sx={{ fontSize: "0.65rem", height: 20, bgcolor: "rgba(99,102,241,0.1)", color: "#818cf8" }} />
+                        ))}
+                      </Box>
+                    )}
+                  </CardActionArea>
+                ))}
+              </Box>
+            </Paper>
+          )}
         </Box>
-        <RadioGroup
-          row
-          value={mode}
-          onChange={(e) => setMode(e.target.value as "semantic" | "hybrid")}
-        >
-          <FormControlLabel value="semantic" control={<Radio size="small" />} label="Semantic" />
-          <FormControlLabel value="hybrid" control={<Radio size="small" />} label="Hybrid (semantic + graph)" />
-        </RadioGroup>
       </Box>
 
       {indexLoading && (
-        <Typography variant="body2" color="text.disabled" sx={{ mb: 2 }}>
+        <Typography variant="body2" color="text.disabled" sx={{ textAlign: "center" }}>
           Loading search index...
         </Typography>
       )}
 
-      {suggestions.length > 0 && !searched && (
-        <Box sx={{ mb: 3 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 1 }}>
-            <BoltOutlinedIcon sx={{ fontSize: 14 }} color="warning" />
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              QUICK MATCHES
-            </Typography>
-          </Box>
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            {suggestions.map((s) => (
-              <Card key={s.id} variant="outlined">
-                <CardActionArea component={Link} to={`/article/${s.id}`} sx={{ p: 1.5 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>{s.title}</Typography>
-                  {s.summary && (
-                    <Typography variant="caption" color="text.secondary" sx={{
-                      display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden",
-                    }}>
-                      {s.summary}
-                    </Typography>
-                  )}
-                  {s.keywords.length > 0 && (
-                    <Box sx={{ display: "flex", gap: 0.5, mt: 0.5, flexWrap: "wrap" }}>
-                      {s.keywords.slice(0, 4).map((k) => (
-                        <Chip key={k} label={k} size="small" variant="outlined" sx={{ fontSize: "0.65rem" }} />
-                      ))}
-                    </Box>
-                  )}
-                </CardActionArea>
-              </Card>
-            ))}
-          </Box>
-        </Box>
-      )}
-
       {searching && (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, py: 4, justifyContent: "center" }}>
-          <CircularProgress size={20} />
-          <Typography variant="body2" color="text.secondary">Running semantic search...</Typography>
+        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, py: 8 }}>
+          <CircularProgress sx={{ color: "var(--accent-purple)" }} />
+          <Typography variant="body1" color="text.secondary">Searching your knowledge base...</Typography>
         </Box>
       )}
 
       {searched && allResults.length === 0 && !searching && (
-        <Typography color="text.secondary">No semantic results found.</Typography>
+        <Paper className="glass-panel" sx={{ p: 6, textAlign: "center", borderRadius: "24px" }}>
+          <SearchOutlinedIcon sx={{ fontSize: 48, color: "text.disabled", mb: 2 }} />
+          <Typography variant="h6" color="text.secondary">No results found.</Typography>
+          <Typography variant="body2" color="text.disabled" sx={{ mt: 1 }}>Try adjusting your search terms or using a different search mode.</Typography>
+        </Paper>
       )}
 
       {pagedResults.length > 0 && (
         <Box>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 1 }}>
-            <SearchOutlinedIcon sx={{ fontSize: 14 }} color="primary" />
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              SEMANTIC RESULTS
-            </Typography>
-          </Box>
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 3, display: "flex", alignItems: "center", gap: 1 }}>
+            <SearchOutlinedIcon sx={{ color: "var(--accent-purple)" }} />
+            Search Results ({total})
+          </Typography>
+          
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 4 }}>
             {pagedResults.map((r) => (
-              <Card key={r.article.id} variant="outlined" sx={{ transition: "box-shadow 0.2s", "&:hover": { boxShadow: 2 } }}>
-                <CardActionArea component={Link} to={"/article/" + r.article.id}>
-                  <CardContent>
-                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>{r.article.title}</Typography>
-                      <Chip
-                        label={`${(r.score * 100).toFixed(1)}%`}
-                        size="small"
-                        color="success"
-                        variant="outlined"
-                        sx={{ fontFamily: "monospace", fontSize: "0.7rem" }}
-                      />
-                    </Box>
-                    {r.article.summary && (
-                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                        {r.article.summary}
-                      </Typography>
-                    )}
-                    <Box sx={{ display: "flex", gap: 0.5, mt: 1, flexWrap: "wrap" }}>
-                      {r.article.topics.map((t) => (
-                        <Chip key={t} label={t} size="small" color="primary" variant="outlined" sx={{ fontSize: "0.7rem" }} />
-                      ))}
-                    </Box>
-                  </CardContent>
+              <Paper 
+                key={r.article.id} 
+                className="glass-card" 
+                sx={{ 
+                  borderRadius: "16px", 
+                  overflow: "hidden", 
+                  transition: "all 0.3s", 
+                  "&:hover": { transform: "translateX(4px)", borderColor: "rgba(139,92,246,0.4)" } 
+                }}
+              >
+                <CardActionArea component={Link} to={"/article/" + r.article.id} sx={{ p: 3 }}>
+                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 1 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 700, color: "text.primary", lineHeight: 1.3 }}>{r.article.title}</Typography>
+                    <Chip
+                      label={`${(r.score * 100).toFixed(1)}% Match`}
+                      size="small"
+                      sx={{ fontWeight: 700, bgcolor: "rgba(34,197,94,0.15)", color: "#4ade80", border: "1px solid rgba(34,197,94,0.3)" }}
+                    />
+                  </Box>
+                  {r.article.summary && (
+                    <Typography variant="body1" color="text.secondary" sx={{ mb: 2, lineHeight: 1.6 }}>
+                      {r.article.summary}
+                    </Typography>
+                  )}
+                  <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                    {r.article.topics.map((t) => (
+                      <Chip key={t} label={t} size="small" sx={{ bgcolor: "rgba(99,102,241,0.1)", color: "#818cf8", fontWeight: 600, border: "none" }} />
+                    ))}
+                  </Box>
                 </CardActionArea>
-              </Card>
+              </Paper>
             ))}
           </Box>
 

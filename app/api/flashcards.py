@@ -91,22 +91,29 @@ async def get_study_stats(session: AsyncSession = Depends(get_session)):
 
     retention_rate = (correct_today / reviewed_today * 100) if reviewed_today > 0 else 0.0
 
+    # Calculate streak with a single query instead of 365 iterations
     streak = 0
     if reviewed_today > 0:
-        streak = 1
-        check_date = today_start - __import__("datetime").timedelta(days=1)
-        for _ in range(365):
-            next_day = check_date + __import__("datetime").timedelta(days=1)
-            count = (await session.execute(
-                select(func.count()).select_from(Flashcard).where(
-                    Flashcard.last_review >= check_date,
-                    Flashcard.last_review < next_day,
-                )
-            )).scalar() or 0
-            if count > 0:
+        from datetime import timedelta
+        streak_q = await session.execute(
+            select(
+                func.date(Flashcard.last_review)
+            ).where(
+                Flashcard.last_review.isnot(None),
+                Flashcard.last_review >= today_start - timedelta(days=365),
+            ).group_by(func.date(Flashcard.last_review))
+            .order_by(func.date(Flashcard.last_review).desc())
+        )
+        review_dates = [row[0] for row in streak_q.all()]
+
+        # Count consecutive days backwards from today
+        streak = 0
+        expected = today_start.date()
+        for d in review_dates:
+            if d == expected:
                 streak += 1
-                check_date -= __import__("datetime").timedelta(days=1)
-            else:
+                expected -= timedelta(days=1)
+            elif d < expected:
                 break
 
     return StudyStats(

@@ -19,11 +19,23 @@ async def save_upload(file: UploadFile) -> str:
     if ext not in allowed:
         raise ValueError(f"File type {ext} not allowed")
 
+    max_size = settings.max_upload_size_mb * 1024 * 1024
     filename = f"{uuid.uuid4().hex}{ext}"
     dest = _upload_dir() / filename
 
-    content = await file.read()
-    dest.write_bytes(content)
+    # Read with size limit to prevent memory exhaustion
+    chunks = []
+    total = 0
+    while True:
+        chunk = await file.read(8192)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_size:
+            raise ValueError(f"File exceeds maximum size of {settings.max_upload_size_mb}MB")
+        chunks.append(chunk)
+
+    dest.write_bytes(b"".join(chunks))
 
     return f"/api/uploads/{filename}"
 

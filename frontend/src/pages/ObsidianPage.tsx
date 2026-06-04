@@ -20,6 +20,7 @@ import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
 import Link from "@mui/material/Link";
+
 import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import SyncOutlinedIcon from "@mui/icons-material/SyncOutlined";
@@ -28,19 +29,19 @@ import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
-import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
+import DiamondOutlinedIcon from "@mui/icons-material/DiamondOutlined";
 import NavigateNextOutlinedIcon from "@mui/icons-material/NavigateNextOutlined";
 
 function statusChip(status: string) {
   switch (status) {
     case "synced":
-      return <Chip label="Synced" size="small" icon={<CheckCircleOutlinedIcon />} color="success" variant="outlined" />;
+      return <Chip label="Synced" size="small" icon={<CheckCircleOutlinedIcon />} sx={{ bgcolor: "rgba(34,197,94,0.15)", color: "#4ade80", border: "none", fontWeight: 600 }} />;
     case "pending":
-      return <Chip label="Pending" size="small" icon={<SyncOutlinedIcon />} color="info" variant="outlined" />;
+      return <Chip label="Pending" size="small" icon={<SyncOutlinedIcon />} sx={{ bgcolor: "rgba(56,189,248,0.15)", color: "#38bdf8", border: "none", fontWeight: 600 }} />;
     case "missing":
-      return <Chip label="Missing" size="small" icon={<WarningAmberOutlinedIcon />} color="warning" variant="outlined" />;
+      return <Chip label="Missing" size="small" icon={<WarningAmberOutlinedIcon />} sx={{ bgcolor: "rgba(251,191,36,0.15)", color: "#fbbf24", border: "none", fontWeight: 600 }} />;
     case "error":
-      return <Chip label="Error" size="small" icon={<ErrorOutlineOutlinedIcon />} color="error" variant="outlined" />;
+      return <Chip label="Error" size="small" icon={<ErrorOutlineOutlinedIcon />} sx={{ bgcolor: "rgba(248,113,113,0.15)", color: "#f87171", border: "none", fontWeight: 600 }} />;
     default:
       return <Chip label={status} size="small" variant="outlined" />;
   }
@@ -154,7 +155,6 @@ export default function ObsidianPage() {
           autoHideDuration: 6000,
         });
       } else {
-        // Already in progress
         enqueueSnackbar(res.message, { variant: "warning" });
       }
     } catch {
@@ -179,19 +179,20 @@ export default function ObsidianPage() {
 
   if (loading) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-        <CircularProgress />
+      <Box sx={{ display: "flex", justifyContent: "center", py: 10 }}>
+        <CircularProgress sx={{ color: "var(--accent-purple)" }} />
       </Box>
     );
   }
 
   if (!status?.configured) {
     return (
-      <Box sx={{ maxWidth: 700, mx: "auto" }}>
-        <Typography variant="h5" sx={{ fontWeight: 700, mb: 3 }}>
+      <Box sx={{ maxWidth: 700, mx: "auto", mt: 4 }}>
+        <Typography variant="h4" sx={{ fontWeight: 700, mb: 3, display: "flex", alignItems: "center", gap: 1.5 }}>
+          <DiamondOutlinedIcon sx={{ color: "var(--accent-purple)", fontSize: 32 }} />
           Obsidian Vault
         </Typography>
-        <Alert severity="info" sx={{ mb: 2 }}>
+        <Alert severity="info" sx={{ mb: 2, borderRadius: "12px", background: "rgba(56, 189, 248, 0.1)", color: "#38bdf8", border: "1px solid rgba(56, 189, 248, 0.2)" }}>
           Obsidian vault is not configured. Set the <strong>OBSIDIAN_VAULT_PATH</strong> environment variable on the server to enable this feature.
         </Alert>
       </Box>
@@ -201,81 +202,74 @@ export default function ObsidianPage() {
   const untrackedMdFiles = entries.filter((e) => !e.is_dir && e.name.endsWith(".md") && !e.is_tracked);
 
   return (
-    <Box sx={{ maxWidth: 1200 }}>
-      <Typography variant="h5" sx={{ fontWeight: 700, mb: 3 }}>
+    <Box>
+      <Typography variant="h4" sx={{ fontWeight: 700, mb: 4, display: "flex", alignItems: "center", gap: 1.5 }}>
+        <DiamondOutlinedIcon sx={{ color: "var(--accent-purple)", fontSize: 32 }} />
         Obsidian Vault
       </Typography>
 
-      {/* Settings Section */}
-      <Paper elevation={0} sx={{ p: 2.5, mb: 3, bgcolor: "background.paper", borderRadius: 2 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
-          <SettingsOutlinedIcon sx={{ color: "text.secondary" }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Settings</Typography>
+      {/* Settings Strip */}
+      <Box className="glass-panel" sx={{ p: 2, mb: 4, borderRadius: "16px", display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+        <Box sx={{ flex: 1, minWidth: 200 }}>
+          <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Vault Path</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>{status.vault_path}</Typography>
         </Box>
-        <Box sx={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "flex-start" }}>
-          <Box>
-            <Typography variant="caption" color="text.secondary">Vault Path</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>{status.vault_path}</Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">Sync Interval</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>{status.sync_interval_minutes} minutes</Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">Tracked Files</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>{status.tracked_count}</Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">Last Sync</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-              {status.last_sync_at ? new Date(status.last_sync_at).toLocaleString() : "Never"}
-            </Typography>
-          </Box>
-          <Box sx={{ display: "flex", alignItems: "flex-end", gap: 1 }}>
-            <TextField
-              label="Attachment Path"
-              size="small"
-              value={attachmentPath}
-              onChange={(e) => setAttachmentPath(e.target.value)}
-              placeholder="attachments"
-              sx={{ width: 200 }}
-            />
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={handleSaveSettings}
-              disabled={savingSettings}
-            >
-              {savingSettings ? "Saving..." : "Save"}
-            </Button>
-          </Box>
+        <Box>
+          <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Sync Interval</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>{status.sync_interval_minutes} min</Typography>
         </Box>
-      </Paper>
+        <Box>
+          <Typography variant="caption" sx={{ color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Last Sync</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            {status.last_sync_at ? new Date(status.last_sync_at).toLocaleString() : "Never"}
+          </Typography>
+        </Box>
+        <Box sx={{ display: "flex", alignItems: "flex-end", gap: 1, ml: "auto" }}>
+          <TextField
+            label="Attachment Path"
+            size="small"
+            value={attachmentPath}
+            onChange={(e) => setAttachmentPath(e.target.value)}
+            placeholder="attachments"
+            sx={{ width: 180 }}
+            slotProps={{ input: { sx: { borderRadius: "8px" } } }}
+          />
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={handleSaveSettings}
+            disabled={savingSettings}
+            sx={{ height: 40, borderRadius: "8px" }}
+          >
+            {savingSettings ? "Saving..." : "Save"}
+          </Button>
+        </Box>
+      </Box>
 
       {/* Two-Panel Layout */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3 }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 4 }}>
         {/* Left Panel — Vault Browser */}
-        <Paper elevation={0} sx={{ p: 2.5, bgcolor: "background.paper", borderRadius: 2, minHeight: 400 }}>
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Vault Browser</Typography>
+        <Paper className="glass-card" elevation={0} sx={{ p: 3, borderRadius: "20px", display: "flex", flexDirection: "column", height: 600 }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>Vault Browser</Typography>
             <Button
               size="small"
               variant="contained"
               onClick={handleTrack}
               disabled={selected.size === 0 || tracking}
-              startIcon={tracking ? <CircularProgress size={14} /> : undefined}
+              sx={{ background: "var(--gradient-primary)", borderRadius: "8px", fontWeight: 600 }}
+              startIcon={tracking ? <CircularProgress size={14} color="inherit" /> : undefined}
             >
               {tracking ? "Tracking..." : `Track Selected (${selected.size})`}
             </Button>
           </Box>
 
-          {/* Breadcrumbs */}
-          <Breadcrumbs separator={<NavigateNextOutlinedIcon fontSize="small" />} sx={{ mb: 2 }}>
+          <Breadcrumbs separator={<NavigateNextOutlinedIcon fontSize="small" sx={{ color: "text.disabled" }} />} sx={{ mb: 2 }}>
             <Link
               component="button"
               underline="hover"
-              color={currentPath ? "inherit" : "text.primary"}
-              sx={{ fontWeight: currentPath ? 400 : 600, fontSize: "0.85rem", cursor: "pointer" }}
+              color={currentPath ? "text.secondary" : "text.primary"}
+              sx={{ fontWeight: currentPath ? 500 : 700, fontSize: "0.85rem", cursor: "pointer" }}
               onClick={() => navigateTo("")}
             >
               Vault Root
@@ -288,8 +282,8 @@ export default function ObsidianPage() {
                   key={path}
                   component="button"
                   underline="hover"
-                  color={isLast ? "text.primary" : "inherit"}
-                  sx={{ fontWeight: isLast ? 600 : 400, fontSize: "0.85rem", cursor: "pointer" }}
+                  color={isLast ? "text.primary" : "text.secondary"}
+                  sx={{ fontWeight: isLast ? 700 : 500, fontSize: "0.85rem", cursor: "pointer" }}
                   onClick={() => navigateTo(path)}
                 >
                   {part}
@@ -298,50 +292,46 @@ export default function ObsidianPage() {
             })}
           </Breadcrumbs>
 
-          {/* Select all checkbox */}
           {untrackedMdFiles.length > 0 && (
-            <Box sx={{ display: "flex", alignItems: "center", mb: 1, ml: -0.5 }}>
+            <Box sx={{ display: "flex", alignItems: "center", mb: 2, ml: -0.5, bgcolor: "rgba(255,255,255,0.02)", p: 0.5, borderRadius: 2 }}>
               <Checkbox
                 size="small"
                 checked={untrackedMdFiles.length > 0 && untrackedMdFiles.every((e) => selected.has(e.path))}
                 indeterminate={selected.size > 0 && selected.size < untrackedMdFiles.length}
                 onChange={selectAllUntracked}
               />
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
                 Select all .md files ({untrackedMdFiles.length})
               </Typography>
             </Box>
           )}
 
-          {/* File List */}
-          {entries.length === 0 ? (
-            <Box sx={{ py: 6, textAlign: "center" }}>
-              <Typography variant="body2" color="text.secondary">This folder is empty</Typography>
-            </Box>
-          ) : (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-              {entries.map((entry) => (
+          <Box sx={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 0.5, pr: 1 }}>
+            {entries.length === 0 ? (
+              <Box sx={{ m: "auto", textAlign: "center" }}>
+                <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>This folder is empty</Typography>
+              </Box>
+            ) : (
+              entries.map((entry) => (
                 <Box
                   key={entry.path}
                   sx={{
                     display: "flex",
                     alignItems: "center",
-                    gap: 1,
-                    px: 1,
-                    py: 0.5,
-                    borderRadius: 1.5,
+                    gap: 1.5,
+                    px: 1.5,
+                    py: 1,
+                    borderRadius: "10px",
                     cursor: entry.is_dir ? "pointer" : "default",
-                    "&:hover": { bgcolor: "action.hover" },
+                    "&:hover": { bgcolor: "rgba(255,255,255,0.03)" },
                     transition: "background-color 0.15s",
                   }}
                   onClick={entry.is_dir ? () => navigateTo(entry.path) : undefined}
                 >
                   {entry.is_dir ? (
-                    <FolderOutlinedIcon sx={{ color: "warning.main", fontSize: 20 }} />
+                    <FolderOutlinedIcon sx={{ color: "warning.main", fontSize: 22 }} />
                   ) : entry.is_tracked ? (
-                    <Tooltip title="Already tracked" arrow>
-                      <CheckCircleOutlinedIcon sx={{ color: "success.main", fontSize: 20 }} />
-                    </Tooltip>
+                    <CheckCircleOutlinedIcon sx={{ color: "success.main", fontSize: 22 }} />
                   ) : entry.name.endsWith(".md") ? (
                     <Checkbox
                       size="small"
@@ -351,7 +341,7 @@ export default function ObsidianPage() {
                       sx={{ p: 0 }}
                     />
                   ) : (
-                    <InsertDriveFileOutlinedIcon sx={{ color: "text.disabled", fontSize: 20 }} />
+                    <InsertDriveFileOutlinedIcon sx={{ color: "text.disabled", fontSize: 22 }} />
                   )}
                   <Typography
                     variant="body2"
@@ -367,103 +357,97 @@ export default function ObsidianPage() {
                     <NavigateNextOutlinedIcon sx={{ fontSize: 18, color: "text.disabled" }} />
                   )}
                 </Box>
-              ))}
-            </Box>
-          )}
+              ))
+            )}
+          </Box>
         </Paper>
 
         {/* Right Panel — Tracked Files */}
-        <Paper elevation={0} sx={{ p: 2.5, bgcolor: "background.paper", borderRadius: 2, minHeight: 400 }}>
+        <Paper className="glass-card" elevation={0} sx={{ p: 3, borderRadius: "20px", display: "flex", flexDirection: "column", height: 600 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-              Tracked Files ({tracked.length})
-            </Typography>
+            <Box>
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>Tracked Files</Typography>
+              <Typography variant="body2" color="text.secondary">{status.tracked_count} total</Typography>
+            </Box>
             <Button
               size="small"
               variant="contained"
-              startIcon={syncing ? <CircularProgress size={14} /> : <SyncOutlinedIcon />}
+              startIcon={syncing ? <CircularProgress size={14} color="inherit" /> : <SyncOutlinedIcon />}
               onClick={handleSync}
               disabled={syncing || tracked.length === 0}
+              sx={{ background: "var(--gradient-primary)", borderRadius: "8px", fontWeight: 600 }}
             >
               {syncing ? "Syncing..." : "Sync Now"}
             </Button>
           </Box>
 
-          {status.last_sync_at && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 2 }}>
-              Last synced: {new Date(status.last_sync_at).toLocaleString()}
-            </Typography>
-          )}
-
-          {tracked.length === 0 ? (
-            <Box sx={{ py: 6, textAlign: "center" }}>
-              <Typography variant="body2" color="text.secondary">
-                No tracked files yet. Use the vault browser to select and track .md files.
-              </Typography>
-            </Box>
-          ) : (
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell sx={{ fontWeight: 600 }}>File</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Last Sync</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }} align="right">Actions</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {tracked.map((file) => {
-                    const filename = file.relative_path.split("/").pop() || file.relative_path;
-                    return (
-                      <TableRow key={file.id} hover>
-                        <TableCell>
-                          <Tooltip title={file.relative_path} arrow>
-                            <Typography variant="body2" sx={{ fontWeight: 500, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {filename}
-                            </Typography>
-                          </Tooltip>
-                          <Typography variant="caption" color="text.disabled" sx={{ display: "block", maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {file.relative_path}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>{statusChip(file.status)}</TableCell>
-                        <TableCell>
-                          <Typography variant="caption" color="text.secondary">
-                            {file.last_synced_at ? new Date(file.last_synced_at).toLocaleString() : "—"}
-                          </Typography>
-                        </TableCell>
-                        <TableCell align="right">
-                          <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }}>
-                            {file.article_id && (
-                              <Tooltip title="View article" arrow>
+          <Box sx={{ flex: 1, overflowY: "auto", mt: 1 }}>
+            {tracked.length === 0 ? (
+              <Box sx={{ display: "flex", height: "100%", alignItems: "center", justifyContent: "center" }}>
+                <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", maxWidth: 250 }}>
+                  No tracked files yet. Use the vault browser to select and track .md files.
+                </Typography>
+              </Box>
+            ) : (
+              <TableContainer sx={{ "&::-webkit-scrollbar": { width: 6 } }}>
+                <Table size="small" stickyHeader>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 600, bgcolor: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}>File</TableCell>
+                      <TableCell sx={{ fontWeight: 600, bgcolor: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}>Status</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, bgcolor: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}>Actions</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {tracked.map((file) => {
+                      const filename = file.relative_path.split("/").pop() || file.relative_path;
+                      return (
+                        <TableRow key={file.id} hover sx={{ "& td": { borderBottom: "1px solid rgba(255,255,255,0.03)" } }}>
+                          <TableCell sx={{ py: 1.5 }}>
+                            <Tooltip title={file.relative_path} arrow>
+                              <Typography variant="body2" sx={{ fontWeight: 600, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {filename}
+                              </Typography>
+                            </Tooltip>
+                            {file.last_synced_at && (
+                              <Typography variant="caption" color="text.disabled" sx={{ display: "block", mt: 0.5 }}>
+                                {new Date(file.last_synced_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                              </Typography>
+                            )}
+                          </TableCell>
+                          <TableCell sx={{ py: 1.5 }}>{statusChip(file.status)}</TableCell>
+                          <TableCell align="right" sx={{ py: 1.5 }}>
+                            <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }}>
+                              {file.article_id && (
+                                <Tooltip title="View article" arrow>
+                                  <IconButton
+                                    size="small"
+                                    onClick={() => window.open(`/article/${file.article_id}`, "_blank")}
+                                    sx={{ color: "primary.main", "&:hover": { bgcolor: "rgba(139,92,246,0.1)" } }}
+                                  >
+                                    <LinkOutlinedIcon fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
+                              )}
+                              <Tooltip title="Untrack" arrow>
                                 <IconButton
                                   size="small"
-                                  onClick={() => window.open(`/article/${file.article_id}`, "_blank")}
-                                  sx={{ color: "primary.main" }}
+                                  onClick={() => handleUntrack([file.relative_path])}
+                                  sx={{ color: "error.main", opacity: 0.6, "&:hover": { opacity: 1, bgcolor: "rgba(244,63,94,0.1)" } }}
                                 >
-                                  <LinkOutlinedIcon fontSize="small" />
+                                  <DeleteOutlinedIcon fontSize="small" />
                                 </IconButton>
                               </Tooltip>
-                            )}
-                            <Tooltip title="Untrack" arrow>
-                              <IconButton
-                                size="small"
-                                onClick={() => handleUntrack([file.relative_path])}
-                                sx={{ color: "error.main", opacity: 0.6, "&:hover": { opacity: 1 } }}
-                              >
-                                <DeleteOutlinedIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          </Box>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
+                            </Box>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Box>
         </Paper>
       </Box>
     </Box>

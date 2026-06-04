@@ -22,15 +22,19 @@ async def get_stats(
     to_date: datetime | None = Query(None, alias="to"),
     session: AsyncSession = Depends(get_session),
 ):
-    base = select(LLMCallLog)
+    # Build base filter conditions
+    conditions = []
     if from_date:
-        base = base.where(LLMCallLog.created_at >= from_date)
+        conditions.append(LLMCallLog.created_at >= from_date)
     if to_date:
-        base = base.where(LLMCallLog.created_at <= to_date)
+        conditions.append(LLMCallLog.created_at <= to_date)
+
+    base_filter = conditions if conditions else []
 
     total_q = await session.execute(
         select(func.count(), func.sum(func.cast(LLMCallLog.success, Integer)))
         .select_from(LLMCallLog)
+        .where(*base_filter)
     )
     total_calls, total_success = total_q.one()
     total_calls = total_calls or 0
@@ -43,6 +47,7 @@ async def get_stats(
             func.sum(func.coalesce(LLMCallLog.prompt_tokens, 0)),
             func.sum(func.coalesce(LLMCallLog.completion_tokens, 0)),
         ).select_from(LLMCallLog)
+        .where(*base_filter)
     )
     avg_latency, total_tok, total_prompt_tok, total_comp_tok = agg_q.one()
 
@@ -56,6 +61,7 @@ async def get_stats(
             func.avg(func.coalesce(LLMCallLog.prompt_tokens, 0)).label("avg_pt"),
             func.avg(func.coalesce(LLMCallLog.completion_tokens, 0)).label("avg_ct"),
         )
+        .where(*base_filter)
         .group_by(LLMCallLog.operation)
         .order_by(desc("cnt"))
     )
@@ -74,7 +80,7 @@ async def get_stats(
 
     errors_q = await session.execute(
         select(LLMCallLog)
-        .where(LLMCallLog.success == False)
+        .where(LLMCallLog.success == False, *base_filter)
         .order_by(desc(LLMCallLog.created_at))
         .limit(10)
     )

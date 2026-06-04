@@ -172,8 +172,8 @@ def generate_flashcards_sync(
     num_ctx = min(len(content) + 2000, settings.llm_quiz_num_ctx)
     raw = chat(prompt, system, num_ctx=num_ctx, article_id=str(article_id), temperature=0.3)
     parsed = _parse_json(raw)
-    logger.error("DEBUG RAW OUTPUT: %s", raw)
-    logger.error("DEBUG PARSED OUTPUT: %s", parsed)
+    logger.debug("Flashcard raw LLM output length: %d", len(raw))
+    logger.debug("Flashcard parsed count: %d", len(parsed) if parsed else 0)
 
     cards = []
     duplicates_count = 0

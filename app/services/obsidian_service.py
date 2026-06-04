@@ -197,6 +197,12 @@ def get_image_path(image_path: str) -> Path:
     """
     vault = _vault_path()
     
+    # Whitelist allowed image extensions
+    allowed_exts = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".bmp", ".ico"}
+    ext = Path(image_path).suffix.lower()
+    if ext not in allowed_exts:
+        raise ValueError(f"File type {ext} not allowed for image serving")
+    
     # Try vault root first
     candidate = vault / image_path
     try:
@@ -211,11 +217,15 @@ def get_image_path(image_path: str) -> Path:
     if att != vault:
         candidate = att / Path(image_path).name
         if candidate.exists():
-            # Verify it's within attachment path
+            # Verify it's within both attachment path AND vault root
             try:
                 candidate.resolve().relative_to(att.resolve())
             except ValueError:
                 raise ValueError("Path traversal detected")
+            try:
+                candidate.resolve().relative_to(vault.resolve())
+            except ValueError:
+                raise ValueError("Path traversal detected — file outside vault")
             return candidate
     
     raise FileNotFoundError(f"Image not found: {image_path}")

@@ -6,15 +6,24 @@ from openai import OpenAI
 from app.config import settings
 from app.services.llm_observability import extract_usage, log_llm_call
 
+_client: OpenAI | None = None
+_embedding_client: OpenAI | None = None
+
 
 def get_client() -> OpenAI:
-    return OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key)
+    global _client
+    if _client is None:
+        _client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key)
+    return _client
 
 
 def get_embedding_client() -> OpenAI:
+    global _embedding_client
     base_url = settings.llm_embedding_base_url or settings.llm_base_url
     api_key = settings.llm_embedding_api_key or settings.llm_api_key
-    return OpenAI(base_url=base_url, api_key=api_key)
+    if _embedding_client is None:
+        _embedding_client = OpenAI(base_url=base_url, api_key=api_key)
+    return _embedding_client
 
 
 def _call_llm(
@@ -176,7 +185,7 @@ def normalize_markdown_equations(content: str) -> str:
     for pattern, repl in replacements:
         result = re.sub(pattern, repl, result, flags=re.DOTALL)
 
-    _fix_dollar_blocks(result)
+    result = _fix_dollar_blocks(result)
     return result
 
 
