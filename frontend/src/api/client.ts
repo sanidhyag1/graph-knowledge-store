@@ -51,38 +51,6 @@ export interface SearchResponse {
   query: string;
 }
 
-export interface GraphNode {
-  id: string;
-  label: string;
-  name?: string;
-  title?: string;
-  type?: string;
-}
-
-export interface GraphEdge {
-  source: string;
-  target: string;
-  type: string;
-}
-
-export interface SubgraphResponse {
-  article_id: string;
-  subgraph: { nodes: GraphNode[]; edges: GraphEdge[] };
-}
-
-export interface GraphNeighbor {
-  id: string;
-  title: string;
-  shared_nodes: number;
-  connection_type: string;
-}
-
-export interface GraphStats {
-  articles: number;
-  topics: number;
-  keywords: number;
-  entities: number;
-}
 
 export type QuizType = "mcq" | "short_answer" | "flashcard";
 
@@ -220,6 +188,8 @@ export interface QuizActiveResponse {
 export interface ChatSessionResponse {
   id: string;
   title: string;
+  is_starred: boolean;
+  folder_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -232,29 +202,40 @@ export interface ChatMessageResponse {
   created_at: string;
 }
 
+export interface ChatFolderResponse {
+  id: string;
+  name: string;
+  position: number;
+  created_at: string;
+}
+
 export interface AskResponse {
   answer: string;
   sources: { id: string; title: string; score: number }[];
 }
 
-export interface BookmarkArticleItem {
+export interface CollectionResponse {
+  id: string;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  color: string | null;
+  parent_id: string | null;
+  position: number;
+  article_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CollectionArticleItem {
   id: string;
   title: string;
   summary: string | null;
   topics: string[];
-  enrichment_status: string;
-  created_at: string;
-  updated_at: string;
   source: string;
-  bookmarked_at: string;
+  added_at: string;
 }
 
-export interface BookmarkListResponse {
-  articles: BookmarkArticleItem[];
-  total: number;
-  page: number;
-  limit: number;
-}
 
 export interface LLMCallLog {
   id: string;
@@ -395,19 +376,9 @@ export const api = {
   fixEquation: (text: string) =>
     request<{ fixed: string }>("/llm/fix-equation", { method: "POST", body: JSON.stringify({ text }) }),
 
-  search: (q: string, limit = 10, mode = "semantic") =>
-    request<SearchResponse>(`/search?q=${encodeURIComponent(q)}&limit=${limit}&mode=${mode}`),
+  search: (q: string, limit = 10) =>
+    request<SearchResponse>(`/search?q=${encodeURIComponent(q)}&limit=${limit}`),
 
-  getFullGraph: () =>
-    request<{ nodes: GraphNode[]; edges: GraphEdge[] }>("/graph/full"),
-
-  getSubgraph: (articleId: string, depth = 2) =>
-    request<SubgraphResponse>(`/graph/article/${articleId}/subgraph?depth=${depth}`),
-
-  getNeighbors: (articleId: string, limit = 10) =>
-    request<{ article_id: string; neighbors: GraphNeighbor[] }>(`/graph/article/${articleId}/neighbors?limit=${limit}`),
-
-  getGraphStats: () => request<GraphStats>("/graph/stats"),
 
   generateQuiz: (data: { topics?: string[]; keywords?: string[]; quiz_type: QuizType; num_questions: number; all_articles?: boolean; article_ids?: string[] }) =>
     request<QuizGenerateResponse>("/quiz/generate", { method: "POST", body: JSON.stringify(data) }),
@@ -472,14 +443,39 @@ export const api = {
   createChatSession: () =>
     request<ChatSessionResponse>("/rag/sessions", { method: "POST" }),
 
-  listChatSessions: (limit = 50) =>
-    request<ChatSessionResponse[]>(`/rag/sessions?limit=${limit}`),
+  listChatSessions: (limit = 50, search?: string) => {
+    let path = `/rag/sessions?limit=${limit}`;
+    if (search) path += `&search=${encodeURIComponent(search)}`;
+    return request<ChatSessionResponse[]>(path);
+  },
 
   getChatMessages: (sessionId: string) =>
     request<ChatMessageResponse[]>(`/rag/sessions/${sessionId}/messages`),
 
   deleteChatSession: (sessionId: string) =>
     request<void>(`/rag/sessions/${sessionId}`, { method: "DELETE" }),
+
+  renameChatSession: (sessionId: string, title: string) =>
+    request<ChatSessionResponse>(`/rag/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify({ title }) }),
+
+  toggleChatStar: (sessionId: string) =>
+    request<ChatSessionResponse>(`/rag/sessions/${sessionId}/star`, { method: "POST" }),
+
+  setChatSessionFolder: (sessionId: string, folderId: string | null) =>
+    request<ChatSessionResponse>(`/rag/sessions/${sessionId}/folder`, { method: "PATCH", body: JSON.stringify({ folder_id: folderId }) }),
+
+  // Chat Folders
+  listChatFolders: () =>
+    request<ChatFolderResponse[]>("/rag/folders"),
+
+  createChatFolder: (name: string) =>
+    request<ChatFolderResponse>("/rag/folders", { method: "POST", body: JSON.stringify({ name }) }),
+
+  renameChatFolder: (folderId: string, name: string) =>
+    request<ChatFolderResponse>(`/rag/folders/${folderId}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+
+  deleteChatFolder: (folderId: string) =>
+    request<void>(`/rag/folders/${folderId}`, { method: "DELETE" }),
 
   streamRAG: async function* (
     query: string,
@@ -531,6 +527,19 @@ export const api = {
   getDecks: () =>
     request<DeckInfo[]>("/study/decks"),
 
+  getDecksCached: (() => {
+    let promise: Promise<DeckInfo[]> | null = null;
+    let lastFetch = 0;
+    return () => {
+      const now = Date.now();
+      if (!promise || now - lastFetch > 30000) {
+        promise = request<DeckInfo[]>("/study/decks");
+        lastFetch = now;
+      }
+      return promise;
+    };
+  })(),
+
   getDeckCards: (articleId: string) =>
     request<FlashcardData[]>(`/study/deck/${articleId}`),
 
@@ -545,15 +554,6 @@ export const api = {
 
   getDueCount: () =>
     request<{ due_now: number; new: number }>("/study/due-count"),
-
-  toggleBookmark: (articleId: string) =>
-    request<{ bookmarked: boolean }>(`/bookmarks/${articleId}`, { method: "POST" }),
-
-  listBookmarks: (page = 1, limit = 10) =>
-    request<BookmarkListResponse>(`/bookmarks?page=${page}&limit=${limit}`),
-
-  getBookmarkIds: () =>
-    request<{ ids: string[] }>("/bookmarks/ids"),
 
   // Obsidian
   obsidianStatus: () => request<ObsidianStatus>("/obsidian/status"),
@@ -576,4 +576,34 @@ export const api = {
   // Background Jobs Queue
   listJobs: () => request<Job[]>("/jobs"),
   cancelJob: (id: string) => request<void>(`/jobs/${id}`, { method: "DELETE" }),
+
+  // Wikilink resolution
+  resolveWikilink: (title: string) =>
+    request<{ article_id: string; title: string }>(`/articles/resolve-wikilink?title=${encodeURIComponent(title)}`),
+
+  // Collections
+  listCollections: (parentId?: string) => {
+    let path = "/collections";
+    if (parentId) path += `?parent_id=${parentId}`;
+    return request<CollectionResponse[]>(path);
+  },
+  getCollectionTree: () =>
+    request<CollectionResponse[]>("/collections/tree"),
+  getCollection: (id: string) =>
+    request<CollectionResponse>(`/collections/${id}`),
+  createCollection: (data: { name: string; description?: string; icon?: string; color?: string; parent_id?: string }) =>
+    request<CollectionResponse>("/collections", { method: "POST", body: JSON.stringify(data) }),
+  updateCollection: (id: string, data: { name?: string; description?: string; icon?: string; color?: string; parent_id?: string; position?: number }) =>
+    request<CollectionResponse>(`/collections/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteCollection: (id: string) =>
+    request<void>(`/collections/${id}`, { method: "DELETE" }),
+  getCollectionArticles: (id: string) =>
+    request<CollectionArticleItem[]>(`/collections/${id}/articles`),
+  addArticlesToCollection: (collectionId: string, articleIds: string[]) =>
+    request<{ added: number }>(`/collections/${collectionId}/articles`, { method: "POST", body: JSON.stringify({ article_ids: articleIds }) }),
+  removeArticleFromCollection: (collectionId: string, articleId: string) =>
+    request<void>(`/collections/${collectionId}/articles/${articleId}`, { method: "DELETE" }),
+  getCollectionsForArticle: (articleId: string) =>
+    request<CollectionResponse[]>(`/collections/for-article/${articleId}`),
+
 };

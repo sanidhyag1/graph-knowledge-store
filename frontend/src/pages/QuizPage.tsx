@@ -191,6 +191,27 @@ function QuizTypeLabel({ type }: { type: QuizType }) {
   return <>{map[type]}</>;
 }
 
+function StepperHeader({ activeStep }: { activeStep: number }) {
+  return (
+    <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", mb: 4, gap: 1.5, flexWrap: "wrap" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: activeStep === 0 ? "var(--accent-purple)" : "rgba(255,255,255,0.05)", color: "#fff", fontWeight: 700, fontSize: "0.85rem" }}>1</Box>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: activeStep === 0 ? "text.primary" : "text.secondary" }}>Configure</Typography>
+      </Box>
+      <Box sx={{ width: 40, height: 2, bgcolor: activeStep >= 1 ? "var(--accent-purple)" : "var(--border)" }} />
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: activeStep === 1 ? "var(--accent-purple)" : (activeStep > 1 ? "rgba(52,211,153,0.15)" : "rgba(255,255,255,0.05)"), color: activeStep > 1 ? "#34D399" : "#fff", fontWeight: 700, fontSize: "0.85rem" }}>2</Box>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: activeStep === 1 ? "text.primary" : "text.secondary" }}>Take Quiz</Typography>
+      </Box>
+      <Box sx={{ width: 40, height: 2, bgcolor: activeStep >= 2 ? "var(--accent-purple)" : "var(--border)" }} />
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: activeStep === 2 ? "var(--accent-purple)" : "rgba(255,255,255,0.05)", color: "#fff", fontWeight: 700, fontSize: "0.85rem" }}>3</Box>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: activeStep === 2 ? "text.primary" : "text.secondary" }}>Results</Typography>
+      </Box>
+    </Box>
+  );
+}
+
 export default function QuizPage() {
   const [searchParams] = useSearchParams();
   const initialTopics = searchParams.get("topics")?.split(",").filter(Boolean) ||
@@ -468,6 +489,7 @@ export default function QuizPage() {
   if (reviewQuiz) {
     return (
       <Box sx={{ maxWidth: 800, mx: "auto" }}>
+        <StepperHeader activeStep={2} />
         <Box sx={{ mb: 4, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <Box>
             <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
@@ -494,6 +516,7 @@ export default function QuizPage() {
 
   return (
     <Box sx={{ maxWidth: 800, mx: "auto" }}>
+      <StepperHeader activeStep={0} />
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
         <QuizOutlinedIcon sx={{ fontSize: 32, color: "var(--accent-purple)" }} />
         <Typography variant="h4" sx={{ fontWeight: 700 }}>Quiz Generator</Typography>

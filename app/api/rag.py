@@ -21,9 +21,30 @@ class AskResponse(BaseModel):
     sources: list[dict]
 
 
+class SessionRenameRequest(BaseModel):
+    title: str
+
+
+class SessionFolderRequest(BaseModel):
+    folder_id: str | None = None
+
+
+class FolderCreate(BaseModel):
+    name: str
+
+
+class FolderResponse(BaseModel):
+    id: str
+    name: str
+    position: int
+    created_at: str
+
+
 class SessionResponse(BaseModel):
     id: str
     title: str
+    is_starred: bool
+    folder_id: str | None
     created_at: str
     updated_at: str
 
@@ -117,9 +138,10 @@ async def create_session(session: AsyncSession = Depends(get_session)):
 @router.get("/sessions", response_model=list[SessionResponse])
 async def list_sessions(
     limit: int = Query(50, ge=1, le=100),
+    search: str | None = Query(None),
     session: AsyncSession = Depends(get_session),
 ):
-    sessions = await rag_service.list_sessions(session, limit)
+    sessions = await rag_service.list_sessions(session, limit, search=search)
     return [_session_to_response(s) for s in sessions]
 
 
@@ -145,10 +167,86 @@ async def delete_session(session_id: str, session: AsyncSession = Depends(get_se
         raise HTTPException(status_code=404, detail="Session not found")
 
 
+@router.patch("/sessions/{session_id}", response_model=SessionResponse)
+async def rename_session(
+    session_id: str, data: SessionRenameRequest, session: AsyncSession = Depends(get_session)
+):
+    cs = await rag_service.rename_session(session, session_id, data.title)
+    if not cs:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return _session_to_response(cs)
+
+
+@router.post("/sessions/{session_id}/star", response_model=SessionResponse)
+async def toggle_star(
+    session_id: str, session: AsyncSession = Depends(get_session)
+):
+    cs = await rag_service.toggle_star(session, session_id)
+    if not cs:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return _session_to_response(cs)
+
+
+@router.patch("/sessions/{session_id}/folder", response_model=SessionResponse)
+async def set_session_folder(
+    session_id: str, data: SessionFolderRequest, session: AsyncSession = Depends(get_session)
+):
+    cs = await rag_service.set_folder(session, session_id, data.folder_id)
+    if not cs:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return _session_to_response(cs)
+
+
+# --- Chat Folders ---
+
+@router.post("/folders", response_model=FolderResponse, status_code=201)
+async def create_folder(data: FolderCreate, session: AsyncSession = Depends(get_session)):
+    folder = await rag_service.create_folder(session, data.name)
+    return FolderResponse(
+        id=str(folder.id), name=folder.name,
+        position=folder.position,
+        created_at=folder.created_at.isoformat() if folder.created_at else "",
+    )
+
+
+@router.get("/folders", response_model=list[FolderResponse])
+async def list_folders(session: AsyncSession = Depends(get_session)):
+    folders = await rag_service.list_folders(session)
+    return [
+        FolderResponse(
+            id=str(f.id), name=f.name, position=f.position,
+            created_at=f.created_at.isoformat() if f.created_at else "",
+        )
+        for f in folders
+    ]
+
+
+@router.patch("/folders/{folder_id}", response_model=FolderResponse)
+async def rename_folder(
+    folder_id: str, data: FolderCreate, session: AsyncSession = Depends(get_session)
+):
+    folder = await rag_service.rename_folder(session, folder_id, data.name)
+    if not folder:
+        raise HTTPException(status_code=404, detail="Folder not found")
+    return FolderResponse(
+        id=str(folder.id), name=folder.name, position=folder.position,
+        created_at=folder.created_at.isoformat() if folder.created_at else "",
+    )
+
+
+@router.delete("/folders/{folder_id}", status_code=204)
+async def delete_folder(folder_id: str, session: AsyncSession = Depends(get_session)):
+    deleted = await rag_service.delete_folder(session, folder_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Folder not found")
+
+
 def _session_to_response(cs) -> SessionResponse:
     return SessionResponse(
         id=str(cs.id),
         title=cs.title,
+        is_starred=cs.is_starred,
+        folder_id=str(cs.folder_id) if cs.folder_id else None,
         created_at=cs.created_at.isoformat() if cs.created_at else "",
         updated_at=cs.updated_at.isoformat() if cs.updated_at else "",
     )

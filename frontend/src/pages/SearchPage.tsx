@@ -12,21 +12,20 @@ import Chip from "@mui/material/Chip";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import Paper from "@mui/material/Paper";
+import Skeleton from "@mui/material/Skeleton";
+
+import SkeletonList from "../components/SkeletonList";
 
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
-import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
-import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
+
 
 const DEFAULT_PAGE_SIZE = 10;
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
-  const initialMode = (searchParams.get("mode") as "semantic" | "hybrid") || "semantic";
-
   const [query, setQuery] = useState(initialQuery);
-  const [mode, setMode] = useState<"semantic" | "hybrid">(initialMode);
   const [suggestions, setSuggestions] = useState<ArticleIndexItem[]>([]);
   const [allResults, setAllResults] = useState<SearchResult[]>([]);
   const [indexLoading, setIndexLoading] = useState(true);
@@ -37,6 +36,17 @@ export default function SearchPage() {
   const [fuse, setFuse] = useState<InstanceType<typeof Fuse<ArticleIndexItem>> | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const initialSearchDone = useRef(false);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setSuggestions([]);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   useEffect(() => {
     api.getArticlesIndex().then((data) => {
@@ -84,9 +94,9 @@ export default function SearchPage() {
     setSuggestions([]);
     setSearching(true);
     setPage(1);
-    setSearchParams({ q: query, mode });
+    setSearchParams({ q: query });
     try {
-      const res = await api.search(query, 100, mode);
+      const res = await api.search(query, 100);
       setAllResults(res.results);
     } catch {
       setAllResults([]);
@@ -160,38 +170,6 @@ export default function SearchPage() {
             }}
           />
 
-          <Box sx={{ display: "flex", justifyContent: "center", gap: 2, mt: 3 }}>
-            <Button
-              variant={mode === "semantic" ? "contained" : "outlined"}
-              size="small"
-              onClick={() => setMode("semantic")}
-              startIcon={<StorageOutlinedIcon />}
-              sx={{ 
-                borderRadius: "20px", px: 2,
-                bgcolor: mode === "semantic" ? "rgba(139,92,246,0.2)" : "transparent",
-                color: mode === "semantic" ? "#a78bfa" : "text.secondary",
-                borderColor: mode === "semantic" ? "rgba(139,92,246,0.5)" : "var(--border)",
-                "&:hover": { bgcolor: "rgba(139,92,246,0.1)", borderColor: "rgba(139,92,246,0.5)" }
-              }}
-            >
-              Semantic Search
-            </Button>
-            <Button
-              variant={mode === "hybrid" ? "contained" : "outlined"}
-              size="small"
-              onClick={() => setMode("hybrid")}
-              startIcon={<AutoAwesomeOutlinedIcon />}
-              sx={{ 
-                borderRadius: "20px", px: 2,
-                bgcolor: mode === "hybrid" ? "rgba(56,189,248,0.2)" : "transparent",
-                color: mode === "hybrid" ? "#38bdf8" : "text.secondary",
-                borderColor: mode === "hybrid" ? "rgba(56,189,248,0.5)" : "var(--border)",
-                "&:hover": { bgcolor: "rgba(56,189,248,0.1)", borderColor: "rgba(56,189,248,0.5)" }
-              }}
-            >
-              Hybrid (Semantic + Graph)
-            </Button>
-          </Box>
 
           {suggestions.length > 0 && !searched && (
             <Paper
@@ -246,9 +224,14 @@ export default function SearchPage() {
       )}
 
       {searching && (
-        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, py: 8 }}>
-          <CircularProgress sx={{ color: "var(--accent-purple)" }} />
-          <Typography variant="body1" color="text.secondary">Searching your knowledge base...</Typography>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 4 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 1, display: "flex", alignItems: "center", gap: 1 }}>
+            <Skeleton variant="circular" width={24} height={24} sx={{ bgcolor: "rgba(255,255,255,0.06)" }} />
+            <Skeleton variant="text" width={180} height={28} sx={{ bgcolor: "rgba(255,255,255,0.06)" }} />
+          </Typography>
+          {[1, 2, 3].map((i) => (
+            <SkeletonList key={i} />
+          ))}
         </Box>
       )}
 
@@ -256,7 +239,7 @@ export default function SearchPage() {
         <Paper className="glass-panel" sx={{ p: 6, textAlign: "center", borderRadius: "24px" }}>
           <SearchOutlinedIcon sx={{ fontSize: 48, color: "text.disabled", mb: 2 }} />
           <Typography variant="h6" color="text.secondary">No results found.</Typography>
-          <Typography variant="body2" color="text.disabled" sx={{ mt: 1 }}>Try adjusting your search terms or using a different search mode.</Typography>
+          <Typography variant="body2" color="text.disabled" sx={{ mt: 1 }}>Try adjusting your search terms.</Typography>
         </Paper>
       )}
 

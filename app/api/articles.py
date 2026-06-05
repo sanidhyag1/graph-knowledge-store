@@ -41,6 +41,36 @@ async def articles_index(session: AsyncSession = Depends(get_session)):
     return await article_service.get_articles_index(session)
 
 
+@router.get("/resolve-wikilink")
+async def resolve_wikilink(
+    title: str = Query(..., min_length=1),
+    session: AsyncSession = Depends(get_session),
+):
+    """Resolve an Obsidian wikilink title to an article ID."""
+    from sqlalchemy import select, func
+    from app.models.article import Article
+
+    # Try exact match first (case-insensitive)
+    stmt = select(Article.id, Article.title).where(
+        func.lower(Article.title) == title.lower()
+    ).limit(1)
+    result = await session.execute(stmt)
+    row = result.one_or_none()
+
+    if not row:
+        # Try partial match (title contains the search term)
+        stmt = select(Article.id, Article.title).where(
+            Article.title.ilike(f"%{title}%")
+        ).limit(1)
+        result = await session.execute(stmt)
+        row = result.one_or_none()
+
+    if not row:
+        raise HTTPException(status_code=404, detail="Article not found")
+
+    return {"article_id": str(row[0]), "title": row[1]}
+
+
 @router.get("/{article_id}", response_model=ArticleResponse)
 async def get_article(
     article_id: str,

@@ -3,10 +3,10 @@ import { createTheme } from "@mui/material/styles";
 const common = {
   typography: {
     fontFamily: '"Inter", -apple-system, sans-serif',
-    h1: { fontWeight: 700 },
-    h2: { fontWeight: 700 },
-    h3: { fontWeight: 600 },
-    h4: { fontWeight: 600 },
+    h1: { fontWeight: 800, letterSpacing: "-0.02em" },
+    h2: { fontWeight: 700, letterSpacing: "-0.01em" },
+    h3: { fontWeight: 700, letterSpacing: "-0.01em" },
+    h4: { fontWeight: 700, letterSpacing: "-0.01em" },
     h5: { fontWeight: 600 },
     h6: { fontWeight: 600 },
     button: { textTransform: "none" as const, fontWeight: 600 },
@@ -31,24 +31,24 @@ export const darkTheme = createTheme({
       dark: "#4f46e5",
     },
     text: {
-      primary: "#f1f5f9",
-      secondary: "#94a3b8",
-      disabled: "#64748b",
+      primary: "#E8ECF4",
+      secondary: "#8B95B0",
+      disabled: "#5A6380",
     },
     background: {
-      default: "#0f1117",
-      paper: "#1a1b23",
+      default: "#0B0F19",
+      paper: "#131829",
     },
-    divider: "rgba(255,255,255,0.08)",
+    divider: "#2A3050",
   },
   components: {
     MuiCssBaseline: {
       styleOverrides: {
         body: {
-          backgroundColor: "#0f1117",
-          color: "#f1f5f9",
+          backgroundColor: "#0B0F19",
+          color: "#E8ECF4",
           "&::-webkit-scrollbar": { width: 8, height: 8 },
-          "&::-webkit-scrollbar-thumb": { backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 4 },
+          "&::-webkit-scrollbar-thumb": { backgroundColor: "#2A3050", borderRadius: 4 },
         },
       },
     },
@@ -63,10 +63,10 @@ export const darkTheme = createTheme({
     MuiCard: {
       styleOverrides: {
         root: {
-          backgroundColor: "#1a1b23",
+          backgroundColor: "#131829",
           backgroundImage: "none",
-          border: "1px solid rgba(255,255,255,0.08)",
-          boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)",
+          border: "1px solid #2A3050",
+          boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
         },
       },
     },
@@ -74,26 +74,26 @@ export const darkTheme = createTheme({
       styleOverrides: {
         root: {
           backgroundImage: "none",
-          backgroundColor: "#1a1b23",
+          backgroundColor: "#131829",
         },
       },
     },
     MuiDrawer: {
       styleOverrides: {
         paper: {
-          backgroundColor: "#0f1117",
-          borderRight: "1px solid rgba(255,255,255,0.08)",
+          backgroundColor: "#0B0F19",
+          borderRight: "1px solid #2A3050",
         },
       },
     },
     MuiChip: {
       styleOverrides: {
         root: {
-          fontWeight: 500,
-          borderRadius: 6,
+          fontWeight: 600,
+          borderRadius: 8,
         },
         outlined: {
-          borderColor: "rgba(255,255,255,0.15)",
+          borderColor: "#2A3050",
         },
       },
     },

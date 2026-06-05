@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 
-export default function LatexText({ text }: { text?: string | null }) {
+export default function LatexText({ text = "" }: { text?: string | null }) {
   const safeText = typeof text === "string" ? text : String(text || "");
   
   const parts = useMemo(() => {
@@ -15,7 +15,7 @@ export default function LatexText({ text }: { text?: string | null }) {
       if (match.index > last) {
         result.push({ type: "text", content: safeText.slice(last, match.index) });
       }
-      result.push({ type: "math", content: match[1] });
+      result.push({ type: "math", content: match[1] || "" });
       last = regex.lastIndex;
     }
     if (last < safeText.length) {

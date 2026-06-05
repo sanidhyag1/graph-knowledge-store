@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useSnackbar } from "notistack";
 import Fuse from "fuse.js";
-import { api, type Article, type QuizType } from "../api/client";
+import { api, type Article, type QuizType, type DeckInfo } from "../api/client";
 import MarkdownPreview from "./MarkdownPreview";
-import RelatedArticles from "./RelatedArticles";
+import StudySessionModal from "./StudySessionModal";
 import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -23,7 +23,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
-import CheckOutlinedIcon from "@mui/icons-material/CheckOutlined";
 import QuizOutlinedIcon from "@mui/icons-material/QuizOutlined";
 import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import CheckBoxOutlinedIcon from "@mui/icons-material/CheckBoxOutlined";
@@ -31,11 +30,12 @@ import EditNoteOutlinedIcon from "@mui/icons-material/EditNoteOutlined";
 import StyleOutlinedIcon from "@mui/icons-material/StyleOutlined";
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
-import BookmarkOutlinedIcon from "@mui/icons-material/BookmarkOutlined";
-import BookmarkIcon from "@mui/icons-material/Bookmark";
 import DiamondOutlinedIcon from "@mui/icons-material/DiamondOutlined";
 import Tooltip from "@mui/material/Tooltip";
 import Divider from "@mui/material/Divider";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+
 
 const ACTIVE_QUIZ_KEY = "active-quiz-id";
 
@@ -51,15 +51,17 @@ export default function ArticleView() {
   const [article, setArticle] = useState<Article | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [quizAnchor, setQuizAnchor] = useState<null | HTMLElement>(null);
+  const [moreAnchor, setMoreAnchor] = useState<null | HTMLElement>(null);
   const [quizLoading, setQuizLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [tagInput, setTagInput] = useState("");
   const [tagType, setTagType] = useState<"topic" | "keyword">("topic");
   const [showTagInput, setShowTagInput] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [allTopics, setAllTopics] = useState<string[]>([]);
   const [allKeywords, setAllKeywords] = useState<string[]>([]);
-  const [bookmarked, setBookmarked] = useState(false);
+  const [deck, setDeck] = useState<DeckInfo | null>(null);
+  const [studyOpen, setStudyOpen] = useState(false);
+  const [generatingCards, setGeneratingCards] = useState(false);
   const tagInputRef = useRef<HTMLInputElement>(null);
   const tagContainerRef = useRef<HTMLDivElement>(null);
   const { enqueueSnackbar } = useSnackbar();
@@ -69,8 +71,9 @@ export default function ArticleView() {
   }, [id, navigate]);
 
   useEffect(() => {
-    api.getBookmarkIds().then((res) => {
-      setBookmarked(res.ids.includes(id));
+    api.getDecksCached().then(decks => {
+      const myDeck = decks.find(d => d.article_id === id);
+      if (myDeck) setDeck(myDeck);
     });
   }, [id]);
 
@@ -115,10 +118,16 @@ export default function ArticleView() {
     navigate("/");
   }
 
-  async function handleToggleBookmark() {
+  async function handleRegenerateCards() {
     if (!article) return;
-    const res = await api.toggleBookmark(article.id);
-    setBookmarked(res.bookmarked);
+    setGeneratingCards(true);
+    try {
+      await api.generateFlashcards(article.id);
+      enqueueSnackbar("Regenerating flashcards... Check back in a minute!", { variant: "info" });
+    } catch {
+      enqueueSnackbar("Failed to start generation", { variant: "error" });
+    }
+    setGeneratingCards(false);
   }
 
   async function handleQuizTypeSelect(quizType: QuizType) {
@@ -138,8 +147,7 @@ export default function ArticleView() {
     if (!article) return;
     const md = `# ${article.title}\n\n${article.content}`;
     navigator.clipboard.writeText(md).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      enqueueSnackbar("Markdown copied to clipboard", { variant: "success" });
     });
   }
 
@@ -193,29 +201,32 @@ export default function ArticleView() {
               Created {new Date(article.created_at).toLocaleDateString()} · Updated {new Date(article.updated_at).toLocaleDateString()}
             </Typography>
           </Box>
-          <Box sx={{ display: "flex", gap: 1, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end", maxWidth: 400 }}>
-            <Tooltip title={bookmarked ? "Saved" : "Bookmark"}>
-              <IconButton
-                onClick={handleToggleBookmark}
+          <Box sx={{ display: "flex", gap: 1, flexShrink: 0, alignItems: "center", flexWrap: "nowrap" }}>
+            <Box sx={{ position: "relative" }}>
+              <Button
+                variant="contained"
+                startIcon={<SchoolOutlinedIcon />}
+                onClick={() => setStudyOpen(true)}
                 sx={{ 
-                  bgcolor: bookmarked ? "rgba(245,158,11,0.15)" : "rgba(255,255,255,0.05)",
-                  color: bookmarked ? "#fcd34d" : "text.secondary",
-                  border: "1px solid",
-                  borderColor: bookmarked ? "rgba(245,158,11,0.3)" : "var(--border)",
-                  "&:hover": { bgcolor: bookmarked ? "rgba(245,158,11,0.25)" : "rgba(255,255,255,0.1)" }
+                  borderRadius: "12px", 
+                  px: 3, 
+                  py: 1, 
+                  height: 40,
+                  background: "var(--gradient-primary)",
+                  boxShadow: "0 4px 16px rgba(139, 92, 246, 0.3)",
+                  fontWeight: 700,
+                  "&:hover": { transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(139, 92, 246, 0.4)" }
                 }}
               >
-                {bookmarked ? <BookmarkIcon /> : <BookmarkOutlinedIcon />}
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Study">
-              <IconButton
-                onClick={() => navigate(`/study?article=${article.id}`)}
-                sx={{ bgcolor: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", "&:hover": { bgcolor: "rgba(255,255,255,0.1)", color: "var(--accent-blue)", borderColor: "var(--accent-blue)" } }}
-              >
-                <SchoolOutlinedIcon />
-              </IconButton>
-            </Tooltip>
+                Study Flashcards
+              </Button>
+              {deck && deck.total > 0 && (
+                <Typography variant="caption" sx={{ position: "absolute", top: "100%", left: 0, right: 0, textAlign: "center", mt: 0.5, color: "var(--text-disabled)", fontWeight: 600, letterSpacing: "0.05em", whiteSpace: "nowrap" }}>
+                  {deck.due_now > 0 ? `${deck.due_now} DUE` : (deck.new > 0 ? `${deck.new} NEW` : `${deck.total} CARDS`)}
+                </Typography>
+              )}
+            </Box>
+
             <Tooltip title="Quiz">
               <IconButton
                 onClick={(e) => setQuizAnchor(e.currentTarget)}
@@ -225,6 +236,17 @@ export default function ArticleView() {
                 {quizLoading ? <CircularProgress size={20} color="inherit" /> : <QuizOutlinedIcon />}
               </IconButton>
             </Tooltip>
+            
+            <Tooltip title="More Actions">
+              <IconButton
+                onClick={(e) => setMoreAnchor(e.currentTarget)}
+                sx={{ bgcolor: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", "&:hover": { bgcolor: "rgba(255,255,255,0.1)" } }}
+              >
+                <MoreVertIcon />
+              </IconButton>
+            </Tooltip>
+            
+            {/* Quiz Menu */}
             <Menu
               anchorEl={quizAnchor}
               open={Boolean(quizAnchor)}
@@ -238,32 +260,36 @@ export default function ArticleView() {
                 </MenuItem>
               ))}
             </Menu>
-            <Tooltip title={copied ? "Copied" : "Copy Markdown"}>
-              <IconButton
-                onClick={handleCopyMarkdown}
-                sx={{ bgcolor: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", "&:hover": { bgcolor: "rgba(255,255,255,0.1)" }, color: copied ? "#4ade80" : "inherit" }}
-              >
-                {copied ? <CheckOutlinedIcon /> : <ContentCopyOutlinedIcon />}
-              </IconButton>
-            </Tooltip>
-            {article.source !== "obsidian" && (
-              <Tooltip title="Edit">
-                <IconButton
-                  onClick={() => navigate(`/editor/${article.id}`)}
-                  sx={{ bgcolor: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", "&:hover": { bgcolor: "rgba(255,255,255,0.1)" } }}
-                >
-                  <EditOutlinedIcon />
-                </IconButton>
-              </Tooltip>
-            )}
-            <Tooltip title="Delete">
-              <IconButton
-                onClick={() => setConfirmOpen(true)}
-                sx={{ bgcolor: "rgba(239,68,68,0.1)", color: "#f87171", border: "1px solid rgba(239,68,68,0.3)", "&:hover": { bgcolor: "rgba(239,68,68,0.2)" } }}
-              >
-                <DeleteOutlineIcon />
-              </IconButton>
-            </Tooltip>
+
+            {/* More Actions Menu */}
+            <Menu
+              anchorEl={moreAnchor}
+              open={Boolean(moreAnchor)}
+              onClose={() => setMoreAnchor(null)}
+              slotProps={{ paper: { sx: { bgcolor: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", backgroundImage: "none", minWidth: 200 } } }}
+            >
+              <MenuItem onClick={() => { setMoreAnchor(null); handleRegenerateCards(); }} disabled={generatingCards}>
+                <ListItemIcon sx={{ color: "var(--accent-purple)" }}>
+                  {generatingCards ? <CircularProgress size={20} color="inherit" /> : <AutoAwesomeOutlinedIcon fontSize="small" />}
+                </ListItemIcon>
+                <ListItemText sx={{ color: "var(--text-primary)" }}>{deck && deck.total > 0 ? "Regenerate Flashcards" : "Generate Flashcards"}</ListItemText>
+              </MenuItem>
+              <MenuItem onClick={() => { setMoreAnchor(null); handleCopyMarkdown(); }}>
+                <ListItemIcon sx={{ color: "text.secondary" }}><ContentCopyOutlinedIcon fontSize="small" /></ListItemIcon>
+                <ListItemText sx={{ color: "var(--text-primary)" }}>Copy Markdown</ListItemText>
+              </MenuItem>
+              {article.source !== "obsidian" && (
+                <MenuItem onClick={() => { setMoreAnchor(null); navigate(`/editor/${article.id}`); }}>
+                  <ListItemIcon sx={{ color: "text.secondary" }}><EditOutlinedIcon fontSize="small" /></ListItemIcon>
+                  <ListItemText sx={{ color: "var(--text-primary)" }}>Edit</ListItemText>
+                </MenuItem>
+              )}
+              <Divider sx={{ borderColor: "var(--border)", my: 0.5 }} />
+              <MenuItem onClick={() => { setMoreAnchor(null); setConfirmOpen(true); }}>
+                <ListItemIcon><DeleteOutlineIcon fontSize="small" color="error" /></ListItemIcon>
+                <ListItemText sx={{ color: "error.main", fontWeight: 600 }}>Delete</ListItemText>
+              </MenuItem>
+            </Menu>
           </Box>
         </Box>
 
@@ -395,11 +421,6 @@ export default function ArticleView() {
 
       {/* Right Sidebar */}
       <Box sx={{ width: { xs: "100%", lg: 320 }, flexShrink: 0, position: { lg: "sticky" }, top: { lg: 88 } }}>
-        <Paper className="glass-panel" sx={{ borderRadius: "24px", p: 3, mb: 4 }}>
-          <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>Related Articles</Typography>
-          <Divider sx={{ mb: 2, borderColor: "var(--border)" }} />
-          <RelatedArticles articleId={article.id} />
-        </Paper>
       </Box>
 
       <Dialog 
@@ -420,6 +441,12 @@ export default function ArticleView() {
           <Button onClick={handleDelete} color="error" variant="contained" sx={{ borderRadius: "12px", px: 3 }}>Delete</Button>
         </DialogActions>
       </Dialog>
+
+      <StudySessionModal
+        open={studyOpen}
+        onClose={() => setStudyOpen(false)}
+        articleId={article.id}
+      />
     </Box>
   );
 }

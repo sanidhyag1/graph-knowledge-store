@@ -1,5 +1,4 @@
 from app.models.article import Article
-from app.models.bookmark import Bookmark
 from app.models.chat import ChatSession, ChatMessage
 from app.models.embedding import ArticleEmbedding
 from app.models.flashcard import Flashcard
@@ -10,7 +9,6 @@ from app.models.quiz_attempt import QuizAttempt
 
 __all__ = [
     "Article",
-    "Bookmark",
     "ChatSession",
     "ChatMessage",
     "ArticleEmbedding",

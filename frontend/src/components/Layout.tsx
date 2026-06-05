@@ -19,27 +19,32 @@ import MenuItem from "@mui/material/MenuItem";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import QuizOutlinedIcon from "@mui/icons-material/QuizOutlined";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
 import FolderSpecialOutlinedIcon from "@mui/icons-material/FolderSpecialOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import PendingActionsOutlinedIcon from "@mui/icons-material/PendingActionsOutlined";
 import AddBoxOutlinedIcon from "@mui/icons-material/AddBoxOutlined";
 import MonitorHeartOutlinedIcon from "@mui/icons-material/MonitorHeartOutlined";
-import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
+import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
+import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
+
+import FolderCopyOutlinedIcon from "@mui/icons-material/FolderCopyOutlined";
 
 import ScrollButtons from "./ScrollButtons";
 import SystemQueueDrawer from "./SystemQueueDrawer";
+import CommandPalette from "./CommandPalette";
+import { useThemeMode } from "./MaterialThemeProvider";
 
 const ACTIVE_QUIZ_KEY = "active-quiz-id";
 
 const PRIMARY_NAV = [
   { to: "/", label: "Dashboard", icon: <HomeOutlinedIcon />, end: true },
-  { to: "/articles", label: "Articles", icon: <MenuBookOutlinedIcon />, end: false },
+  { to: "/library", label: "Library", icon: <FolderCopyOutlinedIcon />, end: false },
   { to: "/obsidian", label: "Obsidian", icon: <FolderSpecialOutlinedIcon />, end: false },
+
   { to: "/search", label: "Search", icon: <SearchOutlinedIcon />, end: false },
   { to: "/chat", label: "Ask AI", icon: <SmartToyOutlinedIcon />, end: false },
-  { to: "/study", label: "Study", icon: <SchoolOutlinedIcon />, end: false },
+
   { to: "/quiz", label: "Quiz", icon: <QuizOutlinedIcon />, end: false },
 ];
 
@@ -47,9 +52,9 @@ const DRAWER_WIDTH = 68;
 
 export default function Layout() {
   const [quizGenerating, setQuizGenerating] = useState(false);
-  const [studyDue, setStudyDue] = useState(0);
   const [queueOpen, setQueueOpen] = useState(false);
   const [activeJobsCount, setActiveJobsCount] = useState(0);
+  const { dark, toggleTheme } = useThemeMode();
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const notifiedRef = useRef<string | null>(null);
   const location = useLocation();
@@ -59,6 +64,19 @@ export default function Layout() {
   // Settings Menu
   const [settingsAnchorEl, setSettingsAnchorEl] = useState<null | HTMLElement>(null);
   const openSettings = Boolean(settingsAnchorEl);
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+
+  // Ctrl+K listener
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+        e.preventDefault();
+        setCmdPaletteOpen(prev => !prev);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -118,14 +136,10 @@ export default function Layout() {
     let active = true;
     async function pollJobsAndDue() {
       try {
-        const [jobs, dueRes] = await Promise.all([
-          api.listJobs(),
-          api.getDueCount(),
-        ]);
+        const jobs = await api.listJobs();
         if (!active) return;
         const count = jobs.filter(j => j.status === "pending" || j.status === "processing").length;
         setActiveJobsCount(count);
-        setStudyDue(dueRes.due_now + dueRes.new);
       } catch (err) {
         console.error("Failed to fetch jobs/due count:", err);
       }
@@ -160,7 +174,6 @@ export default function Layout() {
         <List sx={{ width: "100%", px: 1 }}>
           {PRIMARY_NAV.map(({ to, label, icon, end }) => {
             const isQuiz = to === "/quiz";
-            const isStudy = to === "/study";
             return (
               <ListItem key={to} disablePadding sx={{ mb: 1 }}>
                 <Tooltip title={label} placement="right" arrow>
@@ -189,10 +202,6 @@ export default function Layout() {
                         <Badge color="warning" variant="dot" invisible={!quizGenerating}>
                           {icon}
                         </Badge>
-                      ) : isStudy ? (
-                        <Badge color="error" badgeContent={studyDue} invisible={studyDue === 0}>
-                          {icon}
-                        </Badge>
                       ) : icon}
                     </ListItemIcon>
                   </ListItemButton>
@@ -203,6 +212,12 @@ export default function Layout() {
         </List>
 
         <Box sx={{ mt: "auto", display: "flex", flexDirection: "column", gap: 2, alignItems: "center", pb: 2 }}>
+          <Tooltip title={dark ? "Switch to Light Mode" : "Switch to Dark Mode"} placement="right" arrow>
+            <IconButton aria-label="Toggle theme" onClick={toggleTheme} sx={{ color: "text.secondary", "&:hover": { color: "primary.light" } }}>
+              {dark ? <LightModeOutlinedIcon /> : <DarkModeOutlinedIcon />}
+            </IconButton>
+          </Tooltip>
+
           <Tooltip title="Background Jobs" placement="right" arrow>
             <IconButton aria-label="Background jobs" onClick={() => setQueueOpen(true)} sx={{ color: "text.secondary", "&:hover": { color: "primary.light" } }}>
               <Badge badgeContent={activeJobsCount} color="primary">
@@ -255,6 +270,7 @@ export default function Layout() {
       
       <ScrollButtons />
       <SystemQueueDrawer open={queueOpen} onClose={() => setQueueOpen(false)} />
+      <CommandPalette open={cmdPaletteOpen} onClose={() => setCmdPaletteOpen(false)} />
     </Box>
   );
 }

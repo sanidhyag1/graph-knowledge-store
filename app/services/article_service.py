@@ -181,6 +181,11 @@ async def delete_article(session: AsyncSession, article_id: uuid.UUID) -> bool:
         delete(ObsidianTrackedFile).where(ObsidianTrackedFile.article_id == article_id)
     )
 
+    from app.models.job import BackgroundJob
+    await session.execute(
+        delete(BackgroundJob).where(BackgroundJob.target_id == str(article_id))
+    )
+
     await session.execute(delete(Article).where(Article.id == article_id))
     await session.commit()
     return True
@@ -221,7 +226,7 @@ async def _enrich_article(article_id: uuid.UUID, title: str, content: str) -> No
                 except Exception as fe:
                     logger.warning("Flashcard auto-generation failed for %s: %s", article_id, fe)
 
-            logger.info(f"Article {article_id} enriched, embedded, and synced to graph")
+            logger.info(f"Article {article_id} enriched and embedded")
         except Exception as e:
             logger.error(f"Enrichment failed for article {article_id}: {e}")
             try:
@@ -231,56 +236,3 @@ async def _enrich_article(article_id: uuid.UUID, title: str, content: str) -> No
                 pass
 
 
-async def get_article_neighbors(article_id: uuid.UUID, limit: int = 10) -> list[dict]:
-    from app.database import async_session_factory
-    from sqlalchemy import text
-    
-    async with async_session_factory() as session:
-        article = await get_article(session, article_id)
-        if not article:
-            return []
-
-        topics = article.topics or []
-        keywords = article.keywords or []
-
-        if not topics and not keywords:
-            return []
-
-        stmt = text("""
-        SELECT id, title,
-            (
-                SELECT count(*) 
-                FROM jsonb_array_elements_text(topics) t 
-                WHERE t = ANY(cast(:topics_arr as text[]))
-            ) + (
-                SELECT count(*) 
-                FROM jsonb_array_elements_text(keywords) k 
-                WHERE k = ANY(cast(:keywords_arr as text[]))
-            ) as shared_nodes
-        FROM articles
-        WHERE id != :article_id
-          AND (
-            topics ?| cast(:topics_arr as text[])
-            OR keywords ?| cast(:keywords_arr as text[])
-          )
-        ORDER BY shared_nodes DESC
-        LIMIT :limit
-        """)
-        
-        result = await session.execute(stmt, {
-            "article_id": article_id,
-            "topics_arr": topics,
-            "keywords_arr": keywords,
-            "limit": limit
-        })
-        
-        neighbors = []
-        for row in result:
-            neighbors.append({
-                "id": str(row[0]),
-                "title": row[1],
-                "shared_nodes": row[2],
-                "connection_type": "shared_tags"
-            })
-            
-        return neighbors

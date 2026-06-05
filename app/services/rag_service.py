@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.article import Article
-from app.models.chat import ChatMessage, ChatSession
+from app.models.chat import ChatFolder, ChatMessage, ChatSession
 from app.services import embedding_service as emb_service
 from app.services.llm_service import chat_messages, chat_messages_stream
 
@@ -140,7 +140,7 @@ async def ask(session: AsyncSession, query: str, session_id: str | None = None) 
                 select(ChatMessage).where(ChatMessage.session_id == session_id)
             )).scalars().all()
             if len(messages) <= 2:
-                chat_session.title = query[:200]
+                chat_session.title = query[:50]
                 session.add(chat_session)
 
             chat_session.updated_at = datetime.now(timezone.utc)
@@ -188,7 +188,7 @@ async def save_messages(session: AsyncSession, session_id: str, query: str, answ
         select(func.count()).select_from(ChatMessage).where(ChatMessage.session_id == session_id)
     )).scalar() or 0
     if msg_count <= 2:
-        chat_session.title = query[:200]
+        chat_session.title = query[:50]
         session.add(chat_session)
 
     chat_session.updated_at = datetime.now(timezone.utc)
@@ -204,12 +204,11 @@ async def create_session(session: AsyncSession) -> ChatSession:
     return cs
 
 
-async def list_sessions(session: AsyncSession, limit: int = 50) -> list[ChatSession]:
-    stmt = (
-        select(ChatSession)
-        .order_by(ChatSession.updated_at.desc())
-        .limit(limit)
-    )
+async def list_sessions(session: AsyncSession, limit: int = 50, search: str | None = None) -> list[ChatSession]:
+    stmt = select(ChatSession)
+    if search:
+        stmt = stmt.where(ChatSession.title.ilike(f"%{search}%"))
+    stmt = stmt.order_by(ChatSession.updated_at.desc()).limit(limit)
     result = await session.execute(stmt)
     return list(result.scalars().all())
 
@@ -230,5 +229,84 @@ async def delete_session(session: AsyncSession, session_id: str) -> bool:
         return False
     await session.execute(delete(ChatMessage).where(ChatMessage.session_id == session_id))
     await session.delete(cs)
+    await session.commit()
+    return True
+
+
+async def rename_session(session: AsyncSession, session_id: str, title: str) -> ChatSession | None:
+    cs = await session.get(ChatSession, session_id)
+    if not cs:
+        return None
+    cs.title = title[:200]
+    session.add(cs)
+    await session.commit()
+    await session.refresh(cs)
+    return cs
+
+
+async def toggle_star(session: AsyncSession, session_id: str) -> ChatSession | None:
+    cs = await session.get(ChatSession, session_id)
+    if not cs:
+        return None
+    cs.is_starred = not cs.is_starred
+    session.add(cs)
+    await session.commit()
+    await session.refresh(cs)
+    return cs
+
+
+async def set_folder(session: AsyncSession, session_id: str, folder_id: str | None) -> ChatSession | None:
+    cs = await session.get(ChatSession, session_id)
+    if not cs:
+        return None
+    if folder_id:
+        import uuid as _uuid
+        try:
+            cs.folder_id = _uuid.UUID(folder_id)
+        except ValueError:
+            return None
+    else:
+        cs.folder_id = None
+    session.add(cs)
+    await session.commit()
+    await session.refresh(cs)
+    return cs
+
+
+async def create_folder(session: AsyncSession, name: str) -> ChatFolder:
+    folder = ChatFolder(name=name)
+    session.add(folder)
+    await session.commit()
+    await session.refresh(folder)
+    return folder
+
+
+async def list_folders(session: AsyncSession) -> list[ChatFolder]:
+    stmt = select(ChatFolder).order_by(ChatFolder.position, ChatFolder.name)
+    result = await session.execute(stmt)
+    return list(result.scalars().all())
+
+
+async def rename_folder(session: AsyncSession, folder_id: str, name: str) -> ChatFolder | None:
+    folder = await session.get(ChatFolder, folder_id)
+    if not folder:
+        return None
+    folder.name = name
+    session.add(folder)
+    await session.commit()
+    await session.refresh(folder)
+    return folder
+
+
+async def delete_folder(session: AsyncSession, folder_id: str) -> bool:
+    folder = await session.get(ChatFolder, folder_id)
+    if not folder:
+        return False
+    # Unassign sessions from this folder
+    from sqlalchemy import update
+    await session.execute(
+        update(ChatSession).where(ChatSession.folder_id == folder.id).values(folder_id=None)
+    )
+    await session.delete(folder)
     await session.commit()
     return True

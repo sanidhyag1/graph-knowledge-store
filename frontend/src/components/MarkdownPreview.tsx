@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useState, useCallback, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -8,6 +9,7 @@ import { IconButton, Tooltip } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import CheckIcon from "@mui/icons-material/Check";
 import "katex/dist/katex.min.css";
+import { api } from "../api/client";
 
 function CodeBlock({
   className,
@@ -67,8 +69,68 @@ function CodeBlock({
   );
 }
 
+function WikiLink({ href, children, navigate }: { href: string; children: ReactNode; navigate: (path: string) => void }) {
+  const [resolving, setResolving] = useState(false);
+
+  const handleClick = useCallback(async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (resolving) return;
+    setResolving(true);
+
+    // Extract title from href
+    let title = "";
+    if (href.startsWith("/wikilink/")) {
+      title = decodeURIComponent(href.replace("/wikilink/", ""));
+    } else if (href.includes("wikilink=")) {
+      const url = new URL(href, window.location.origin);
+      title = url.searchParams.get("wikilink") || url.searchParams.get("title") || "";
+    }
+
+    if (!title) {
+      setResolving(false);
+      return;
+    }
+
+    try {
+      const result = await api.resolveWikilink(title);
+      navigate(`/article/${result.article_id}`);
+    } catch {
+      // Article not found — could show a toast here
+      console.warn(`Wikilink not found: ${title}`);
+    } finally {
+      setResolving(false);
+    }
+  }, [href, navigate, resolving]);
+
+  return (
+    <a
+      href={href}
+      onClick={handleClick}
+      style={{
+        color: "var(--accent-purple)",
+        textDecoration: "none",
+        borderBottom: "1.5px dashed rgba(139,92,246,0.5)",
+        cursor: resolving ? "wait" : "pointer",
+        transition: "border-color 0.2s, color 0.2s",
+      }}
+      onMouseEnter={(e) => {
+        (e.target as HTMLElement).style.borderBottomColor = "rgba(139,92,246,1)";
+        (e.target as HTMLElement).style.color = "#c4b5fd";
+      }}
+      onMouseLeave={(e) => {
+        (e.target as HTMLElement).style.borderBottomColor = "rgba(139,92,246,0.5)";
+        (e.target as HTMLElement).style.color = "var(--accent-purple)";
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 export default function MarkdownPreview({ content }: { content: string }) {
   const { dark } = useThemeMode();
+  const navigate = useNavigate();
+
   return (
     <div className={`prose prose-sm max-w-none markdown-preview${dark ? " prose-invert" : ""}`}>
       <ReactMarkdown
@@ -92,6 +154,36 @@ export default function MarkdownPreview({ content }: { content: string }) {
           },
           pre({ children }) {
             return <pre>{children}</pre>;
+          },
+          a({ href, children, ...props }) {
+            if (!href) return <a {...props}>{children}</a>;
+            // Intercept wikilinks (both new and legacy format)
+            const isWikilink =
+              href.startsWith("/wikilink/") ||
+              href.includes("wikilink=") ||
+              (href.startsWith("/api/articles") && href.includes("wikilink"));
+            if (isWikilink) {
+              return <WikiLink href={href} navigate={navigate}>{children}</WikiLink>;
+            }
+            // Internal links (start with /)
+            if (href.startsWith("/") && !href.startsWith("/api/")) {
+              return (
+                <a
+                  href={href}
+                  onClick={(e) => { e.preventDefault(); navigate(href); }}
+                  style={{ color: "var(--accent-blue)", textDecoration: "none" }}
+                  {...props}
+                >
+                  {children}
+                </a>
+              );
+            }
+            // External links
+            return (
+              <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
+                {children}
+              </a>
+            );
           },
           img({ src, alt, ...props }) {
             return (
@@ -119,3 +211,4 @@ export default function MarkdownPreview({ content }: { content: string }) {
     </div>
   );
 }
+

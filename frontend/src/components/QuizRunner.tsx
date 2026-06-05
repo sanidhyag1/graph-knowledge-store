@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
+import confetti from "canvas-confetti";
 import {
   type QuizResponse,
   type McqQuestion,
@@ -30,6 +31,27 @@ interface Props {
   onRestart: () => void;
   onComplete?: (answers: QuizAnswer[], score: number) => Promise<void>;
   readOnly?: boolean;
+}
+
+function StepperHeader({ activeStep }: { activeStep: number }) {
+  return (
+    <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", mb: 4, gap: 1.5, flexWrap: "wrap" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: activeStep === 0 ? "var(--accent-purple)" : "rgba(255,255,255,0.05)", color: "#fff", fontWeight: 700, fontSize: "0.85rem" }}>1</Box>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: activeStep === 0 ? "text.primary" : "text.secondary" }}>Configure</Typography>
+      </Box>
+      <Box sx={{ width: 40, height: 2, bgcolor: activeStep >= 1 ? "var(--accent-purple)" : "var(--border)" }} />
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: activeStep === 1 ? "var(--accent-purple)" : (activeStep > 1 ? "rgba(52,211,153,0.15)" : "rgba(255,255,255,0.05)"), color: activeStep > 1 ? "#34D399" : "#fff", fontWeight: 700, fontSize: "0.85rem" }}>2</Box>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: activeStep === 1 ? "text.primary" : "text.secondary" }}>Take Quiz</Typography>
+      </Box>
+      <Box sx={{ width: 40, height: 2, bgcolor: activeStep >= 2 ? "var(--accent-purple)" : "var(--border)" }} />
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: activeStep === 2 ? "var(--accent-purple)" : "rgba(255,255,255,0.05)", color: "#fff", fontWeight: 700, fontSize: "0.85rem" }}>3</Box>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: activeStep === 2 ? "text.primary" : "text.secondary" }}>Results</Typography>
+      </Box>
+    </Box>
+  );
 }
 
 export default function QuizRunner({ quiz, onRestart, onComplete, readOnly }: Props) {
@@ -72,100 +94,101 @@ export default function QuizRunner({ quiz, onRestart, onComplete, readOnly }: Pr
     );
   }
 
-  if (quiz.quiz_type === "mcq") {
-    return (
-      <McqRunner
-        questions={quiz.questions as McqQuestion[]}
-        current={current}
-        score={score}
-        answers={answers}
-        readOnly={readOnly}
-        savedAnswers={(quiz.answers || []) as QuizAnswer[]}
-        onNext={(ans) => {
-          const newAnswers = [...answers, ans];
-          setAnswers(newAnswers);
-          if (current + 1 >= (quiz.questions as McqQuestion[]).length) {
-            handleFinish(scoreRef.current, newAnswers);
-          } else {
-            setCurrent(current + 1);
-          }
-        }}
-        onCorrect={() => {
-          scoreRef.current += 1;
-          setScore((s) => s + 1);
-        }}
-        finished={finished}
-        saving={saving}
-        onRestart={onRestart}
-      />
-    );
-  }
-
-  if (quiz.quiz_type === "short_answer") {
-    return (
-      <ShortAnswerRunner
-        questions={quiz.questions as ShortAnswerQuestion[]}
-        current={current}
-        score={score}
-        answers={answers}
-        readOnly={readOnly}
-        savedAnswers={(quiz.answers || []) as QuizAnswer[]}
-        onNext={(ans) => {
-          const newAnswers = [...answers, ans];
-          setAnswers(newAnswers);
-          if (current + 1 >= (quiz.questions as ShortAnswerQuestion[]).length) {
-            handleFinish(scoreRef.current, newAnswers);
-          } else {
-            setCurrent(current + 1);
-          }
-        }}
-        onCorrect={() => {
-          scoreRef.current += 1;
-          setScore((s) => s + 1);
-        }}
-        finished={finished}
-        saving={saving}
-        onRestart={onRestart}
-      />
-    );
-  }
-
   return (
-    <FlashcardRunner
-      items={quiz.questions as FlashcardItem[]}
-      current={current}
-      score={score}
-      answers={answers}
-      readOnly={readOnly}
-      savedAnswers={(quiz.answers || []) as QuizAnswer[]}
-      onNext={(ans) => {
-        const newAnswers = [...answers, ans];
-        setAnswers(newAnswers);
-        if (current + 1 >= (quiz.questions as FlashcardItem[]).length) {
-          handleFinish(scoreRef.current, newAnswers);
-        } else {
-          setCurrent(current + 1);
-        }
-      }}
-      onGotIt={() => {
-        scoreRef.current += 1;
-        setScore((s) => s + 1);
-      }}
-      finished={finished}
-      saving={saving}
-      onRestart={onRestart}
-    />
+    <Box className="animate-fade-in">
+      <StepperHeader activeStep={finished ? 2 : 1} />
+      {quiz.quiz_type === "mcq" && (
+        <McqRunner
+          questions={quiz.questions as McqQuestion[]}
+          current={current}
+          score={score}
+          answers={answers}
+          readOnly={readOnly}
+          savedAnswers={(quiz.answers || []) as QuizAnswer[]}
+          onNext={(ans) => {
+            const newAnswers = [...answers, ans];
+            setAnswers(newAnswers);
+            if (current + 1 >= (quiz.questions as McqQuestion[]).length) {
+              handleFinish(scoreRef.current, newAnswers);
+            } else {
+              setCurrent(current + 1);
+            }
+          }}
+          onCorrect={() => {
+            scoreRef.current += 1;
+            setScore((s) => s + 1);
+          }}
+          finished={finished}
+          saving={saving}
+          onRestart={onRestart}
+        />
+      )}
+
+      {quiz.quiz_type === "short_answer" && (
+        <ShortAnswerRunner
+          questions={quiz.questions as ShortAnswerQuestion[]}
+          current={current}
+          score={score}
+          answers={answers}
+          readOnly={readOnly}
+          savedAnswers={(quiz.answers || []) as QuizAnswer[]}
+          onNext={(ans) => {
+            const newAnswers = [...answers, ans];
+            setAnswers(newAnswers);
+            if (current + 1 >= (quiz.questions as ShortAnswerQuestion[]).length) {
+              handleFinish(scoreRef.current, newAnswers);
+            } else {
+              setCurrent(current + 1);
+            }
+          }}
+          onCorrect={() => {
+            scoreRef.current += 1;
+            setScore((s) => s + 1);
+          }}
+          finished={finished}
+          saving={saving}
+          onRestart={onRestart}
+        />
+      )}
+
+      {quiz.quiz_type === "flashcard" && (
+        <FlashcardRunner
+          items={quiz.questions as FlashcardItem[]}
+          current={current}
+          score={score}
+          answers={answers}
+          readOnly={readOnly}
+          savedAnswers={(quiz.answers || []) as QuizAnswer[]}
+          onNext={(ans) => {
+            const newAnswers = [...answers, ans];
+            setAnswers(newAnswers);
+            if (current + 1 >= (quiz.questions as FlashcardItem[]).length) {
+              handleFinish(scoreRef.current, newAnswers);
+            } else {
+              setCurrent(current + 1);
+            }
+          }}
+          onGotIt={() => {
+            scoreRef.current += 1;
+            setScore((s) => s + 1);
+          }}
+          finished={finished}
+          saving={saving}
+          onRestart={onRestart}
+        />
+      )}
+    </Box>
   );
 }
 
 function ProgressBar({ current, total }: { current: number; total: number }) {
   return (
     <Box sx={{ mb: 4 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
-        <Typography variant="subtitle2" color="text.secondary" sx={{ fontWeight: 600 }}>
+      <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1.5 }}>
+        <Typography variant="subtitle2" color="text.secondary" sx={{ fontWeight: 700 }}>
           Question {current + 1} of {total}
         </Typography>
-        <Typography variant="subtitle2" color="text.secondary" sx={{ fontWeight: 600 }}>
+        <Typography variant="subtitle2" color="text.secondary" sx={{ fontWeight: 700 }}>
           {Math.round(((current) / total) * 100)}%
         </Typography>
       </Box>
@@ -174,7 +197,7 @@ function ProgressBar({ current, total }: { current: number; total: number }) {
         value={(current / total) * 100} 
         sx={{ 
           borderRadius: 4, 
-          height: 8, 
+          height: 10, 
           bgcolor: "rgba(255,255,255,0.05)",
           "& .MuiLinearProgress-bar": { background: "var(--gradient-primary)" } 
         }} 
@@ -196,6 +219,18 @@ function ScoreCard({
   readOnly?: boolean;
   saving?: boolean;
 }) {
+  const pct = Math.round((score / total) * 100);
+
+  useEffect(() => {
+    if (pct >= 80 && !readOnly && !saving) {
+      confetti({
+        particleCount: 150,
+        spread: 80,
+        origin: { y: 0.6 }
+      });
+    }
+  }, [pct, readOnly, saving]);
+
   if (saving) {
     return (
       <Paper className="glass-card" sx={{ p: 6, textAlign: "center", borderRadius: "24px" }}>
@@ -206,9 +241,9 @@ function ScoreCard({
       </Paper>
     );
   }
-  const pct = Math.round((score / total) * 100);
+
   return (
-    <Paper className="glass-card" sx={{ p: 6, textAlign: "center", borderRadius: "24px", position: "relative", overflow: "hidden" }}>
+    <Paper className="glass-card animate-scale-up" sx={{ p: 6, textAlign: "center", borderRadius: "24px", position: "relative", overflow: "hidden" }}>
       <Box sx={{ position: "absolute", top: -50, left: -50, width: 200, height: 200, background: "radial-gradient(circle, rgba(139,92,246,0.15) 0%, transparent 70%)" }} />
       <Box sx={{ position: "absolute", bottom: -50, right: -50, width: 200, height: 200, background: "radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%)" }} />
       
@@ -232,7 +267,7 @@ function ScoreCard({
           startIcon={<RestartAltIcon />} 
           onClick={onRestart} 
           size="large"
-          sx={{ background: "var(--gradient-primary)", borderRadius: "12px", px: 4, py: 1.5 }}
+          sx={{ background: "var(--gradient-primary)", borderRadius: "12px", px: 4, py: 1.5, fontWeight: 700 }}
         >
           Try Again
         </Button>
@@ -268,14 +303,37 @@ function McqRunner({
 }) {
   const [selected, setSelected] = useState<number | null>(null);
 
-  if (finished || saving) return <ScoreCard score={score} total={questions.length} onRestart={onRestart} readOnly={readOnly} saving={saving} />;
-
   const q = questions[current];
   const savedAnswer = savedAnswers[current] as { selected_index: number } | undefined;
   const isReview = readOnly && savedAnswer;
   const activeSelected = isReview ? savedAnswer.selected_index : selected;
-  const correctIdx = typeof q.correct_index === "number" ? q.correct_index : parseInt(String(q.correct_index || "0"), 10) || 0;
+  const correctIdx = q ? (typeof q.correct_index === "number" ? q.correct_index : parseInt(String(q.correct_index || "0"), 10) || 0) : 0;
   const isCorrect = activeSelected === correctIdx;
+
+  // Keyboard Navigation MCQ
+  useEffect(() => {
+    if (finished || saving || readOnly) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (selected !== null) {
+        if (e.key === "Enter") {
+          const answer: QuizAnswer = { selected_index: selected, correct: isCorrect };
+          if (isCorrect) onCorrect();
+          setSelected(null);
+          onNext(answer);
+        }
+        return;
+      }
+      if (e.key === "1" && q && q.options && q.options.length > 0) setSelected(0);
+      if (e.key === "2" && q && q.options && q.options.length > 1) setSelected(1);
+      if (e.key === "3" && q && q.options && q.options.length > 2) setSelected(2);
+      if (e.key === "4" && q && q.options && q.options.length > 3) setSelected(3);
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selected, correctIdx, current, q, isCorrect, onCorrect, onNext, finished, saving, readOnly]);
+
+  if (finished || saving) return <ScoreCard score={score} total={questions.length} onRestart={onRestart} readOnly={readOnly} saving={saving} />;
+  if (!q) return null;
 
   if (isReview && activeSelected !== null && activeSelected !== undefined) {
     const answer: QuizAnswer = { selected_index: activeSelected, correct: isCorrect };
@@ -289,23 +347,23 @@ function McqRunner({
               {(q.options || []).map((opt, i) => {
                 let borderColor = "var(--border)";
                 let bgColor = "rgba(255,255,255,0.02)";
-                if (i === correctIdx) { borderColor = "#22c55e"; bgColor = "rgba(34,197,94,0.1)"; }
-                else if (i === activeSelected) { borderColor = "#ef4444"; bgColor = "rgba(239,68,68,0.1)"; }
+                if (i === correctIdx) { borderColor = "#34D399"; bgColor = "rgba(52,211,153,0.1)"; }
+                else if (i === activeSelected) { borderColor = "#F87171"; bgColor = "rgba(248,113,113,0.1)"; }
                 return (
                   <Paper key={opt.label} sx={{ p: 2, border: `2px solid ${borderColor}`, backgroundColor: bgColor, borderRadius: "12px", display: "flex", alignItems: "center", gap: 2 }}>
-                    <Chip label={opt.label} size="small" sx={{ fontWeight: 700, minWidth: 32, bgcolor: i === correctIdx ? "#22c55e" : i === activeSelected ? "#ef4444" : "rgba(255,255,255,0.1)", color: i === correctIdx || i === activeSelected ? "#fff" : "inherit" }} />
+                    <Chip label={opt.label} size="small" sx={{ fontWeight: 700, minWidth: 32, bgcolor: i === correctIdx ? "#34D399" : i === activeSelected ? "#F87171" : "rgba(255,255,255,0.1)", color: i === correctIdx || i === activeSelected ? "#fff" : "inherit" }} />
                     <Typography variant="body1" sx={{ fontWeight: 500 }}><LatexText text={opt.text} /></Typography>
-                    {i === correctIdx && <CheckCircleOutlineOutlinedIcon sx={{ ml: "auto", color: "#22c55e", fontSize: 24 }} />}
-                    {i === activeSelected && !isCorrect && i !== correctIdx && <CancelOutlinedIcon sx={{ ml: "auto", color: "#ef4444", fontSize: 24 }} />}
+                    {i === correctIdx && <CheckCircleOutlineOutlinedIcon sx={{ ml: "auto", color: "#34D399", fontSize: 24 }} />}
+                    {i === activeSelected && !isCorrect && i !== correctIdx && <CancelOutlinedIcon sx={{ ml: "auto", color: "#F87171", fontSize: 24 }} />}
                   </Paper>
                 );
               })}
             </Box>
           </Paper>
-          <Paper className="glass-card" sx={{ p: 3, mb: 3, borderRadius: "16px", borderLeft: `4px solid ${isCorrect ? "#22c55e" : "#ef4444"}`, bgcolor: isCorrect ? "rgba(34,197,94,0.05)" : "rgba(239,68,68,0.05)" }}>
+          <Paper className="glass-card" sx={{ p: 3, mb: 3, borderRadius: "16px", borderLeft: `4px solid ${isCorrect ? "#34D399" : "#F87171"}`, bgcolor: isCorrect ? "rgba(52,211,153,0.05)" : "rgba(248,113,113,0.05)" }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
-              {isCorrect ? <CheckCircleOutlineOutlinedIcon sx={{ color: "#22c55e", fontSize: 28 }} /> : <CancelOutlinedIcon sx={{ color: "#ef4444", fontSize: 28 }} />}
-              <Typography variant="h6" sx={{ fontWeight: 700, color: isCorrect ? "#22c55e" : "#ef4444" }}>
+              {isCorrect ? <CheckCircleOutlineOutlinedIcon sx={{ color: "#34D399", fontSize: 28 }} /> : <CancelOutlinedIcon sx={{ color: "#F87171", fontSize: 28 }} />}
+              <Typography variant="h6" sx={{ fontWeight: 700, color: isCorrect ? "#34D399" : "#F87171" }}>
                 {isCorrect ? "Correct!" : "Incorrect"}
               </Typography>
             </Box>
@@ -331,8 +389,8 @@ function McqRunner({
             let borderColor = "var(--border)";
             let bgColor = "rgba(255,255,255,0.02)";
             if (selected !== null) {
-              if (i === correctIdx) { borderColor = "#22c55e"; bgColor = "rgba(34,197,94,0.1)"; }
-              else if (i === selected && !isCorrect) { borderColor = "#ef4444"; bgColor = "rgba(239,68,68,0.1)"; }
+              if (i === correctIdx) { borderColor = "#34D399"; bgColor = "rgba(52,211,153,0.15)"; }
+              else if (i === selected && !isCorrect) { borderColor = "#F87171"; bgColor = "rgba(248,113,113,0.15)"; }
             }
             return (
               <Paper
@@ -344,13 +402,13 @@ function McqRunner({
                   transition: "all 0.2s",
                   borderRadius: "12px",
                   display: "flex", alignItems: "center", gap: 2,
-                  "&:hover": selected === null ? { borderColor: "primary.main", bgcolor: "rgba(139,92,246,0.05)", transform: "translateX(4px)" } : {},
+                  "&:hover": selected === null ? { borderColor: "var(--accent-purple)", bgcolor: "rgba(139,92,246,0.05)", transform: "translateX(4px)" } : {},
                 }}
               >
-                <Chip label={opt.label} size="small" sx={{ fontWeight: 700, minWidth: 32, bgcolor: selected !== null && i === correctIdx ? "#22c55e" : selected !== null && i === selected ? "#ef4444" : "rgba(255,255,255,0.1)", color: selected !== null && (i === correctIdx || i === selected) ? "#fff" : "inherit" }} />
+                <Chip label={opt.label} size="small" sx={{ fontWeight: 700, minWidth: 32, bgcolor: selected !== null && i === correctIdx ? "#34D399" : selected !== null && i === selected ? "#F87171" : "rgba(255,255,255,0.1)", color: selected !== null && (i === correctIdx || i === selected) ? "#fff" : "inherit" }} />
                 <Typography variant="body1" sx={{ fontWeight: 500 }}><LatexText text={opt.text} /></Typography>
-                {selected !== null && i === correctIdx && <CheckCircleOutlineOutlinedIcon sx={{ ml: "auto", color: "#22c55e", fontSize: 24 }} />}
-                {selected !== null && i === selected && !isCorrect && i !== correctIdx && <CancelOutlinedIcon sx={{ ml: "auto", color: "#ef4444", fontSize: 24 }} />}
+                {selected !== null && i === correctIdx && <CheckCircleOutlineOutlinedIcon sx={{ ml: "auto", color: "#34D399", fontSize: 24 }} />}
+                {selected !== null && i === selected && !isCorrect && i !== correctIdx && <CancelOutlinedIcon sx={{ ml: "auto", color: "#F87171", fontSize: 24 }} />}
               </Paper>
             );
           })}
@@ -358,10 +416,10 @@ function McqRunner({
       </Paper>
 
       {selected !== null && (
-        <Paper className="glass-card" sx={{ p: 3, mb: 3, borderRadius: "16px", borderLeft: `4px solid ${isCorrect ? "#22c55e" : "#ef4444"}`, bgcolor: isCorrect ? "rgba(34,197,94,0.05)" : "rgba(239,68,68,0.05)" }}>
+        <Paper className="glass-card" sx={{ p: 3, mb: 3, borderRadius: "16px", borderLeft: `4px solid ${isCorrect ? "#34D399" : "#F87171"}`, bgcolor: isCorrect ? "rgba(52,211,153,0.05)" : "rgba(248,113,113,0.05)" }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
-            {isCorrect ? <CheckCircleOutlineOutlinedIcon sx={{ color: "#22c55e", fontSize: 28 }} /> : <CancelOutlinedIcon sx={{ color: "#ef4444", fontSize: 28 }} />}
-            <Typography variant="h6" sx={{ fontWeight: 700, color: isCorrect ? "#22c55e" : "#ef4444" }}>
+            {isCorrect ? <CheckCircleOutlineOutlinedIcon sx={{ color: "#34D399", fontSize: 28 }} /> : <CancelOutlinedIcon sx={{ color: "#F87171", fontSize: 28 }} />}
+            <Typography variant="h6" sx={{ fontWeight: 700, color: isCorrect ? "#34D399" : "#F87171" }}>
               {isCorrect ? "Correct!" : "Incorrect"}
             </Typography>
           </Box>
@@ -380,7 +438,7 @@ function McqRunner({
               setSelected(null);
               onNext(answer);
             }}
-            sx={{ background: "var(--gradient-primary)", borderRadius: "8px", px: 4, py: 1.5, fontSize: "1.05rem" }}
+            sx={{ background: "var(--gradient-primary)", borderRadius: "12px", px: 4, py: 1.5, fontSize: "1.05rem", fontWeight: 700 }}
           >
             {current + 1 >= questions.length ? "See Results" : "Next Question"}
           </Button>
@@ -419,9 +477,35 @@ function ShortAnswerRunner({
   const [revealed, setRevealed] = useState(false);
   const [selfScored, setSelfScored] = useState(false);
 
+  // Keyboard Navigation Short Answer
+  useEffect(() => {
+    if (finished || saving || readOnly) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.ctrlKey && e.key === "Enter" && !revealed && answer.trim()) {
+        setRevealed(true);
+      } else if (revealed && !selfScored) {
+        if (e.key === "c" || e.key === "g") {
+          onCorrect();
+          setSelfScored(true);
+        } else if (e.key === "i" || e.key === "m") {
+          setSelfScored(true);
+        }
+      } else if (selfScored && e.key === "Enter") {
+        const ans: QuizAnswer = { answer, self_scored: selfScored };
+        onNext(ans);
+        setAnswer("");
+        setRevealed(false);
+        setSelfScored(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [answer, revealed, selfScored, onCorrect, onNext, finished, saving, readOnly]);
+
   if (finished || saving) return <ScoreCard score={score} total={questions.length} onRestart={onRestart} readOnly={readOnly} saving={saving} />;
 
   const q = questions[current];
+  if (!q) return null;
   const saved = savedAnswers[current] as { answer: string; self_scored: boolean } | undefined;
 
   if (readOnly && saved) {
@@ -453,10 +537,10 @@ function ShortAnswerRunner({
               ))}
             </Box>
           </Paper>
-          <Paper className="glass-card" sx={{ p: 3, mb: 3, borderRadius: "16px", borderLeft: `4px solid ${isCorrect ? "#22c55e" : "#ef4444"}`, bgcolor: isCorrect ? "rgba(34,197,94,0.05)" : "rgba(239,68,68,0.05)" }}>
+          <Paper className="glass-card" sx={{ p: 3, mb: 3, borderRadius: "16px", borderLeft: `4px solid ${isCorrect ? "#34D399" : "#F87171"}`, bgcolor: isCorrect ? "rgba(52,211,153,0.05)" : "rgba(248,113,113,0.05)" }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-              {isCorrect ? <CheckCircleOutlineOutlinedIcon sx={{ color: "#22c55e", fontSize: 28 }} /> : <CancelOutlinedIcon sx={{ color: "#ef4444", fontSize: 28 }} />}
-              <Typography variant="h6" sx={{ fontWeight: 700, color: isCorrect ? "#22c55e" : "#ef4444" }}>
+              {isCorrect ? <CheckCircleOutlineOutlinedIcon sx={{ color: "#34D399", fontSize: 28 }} /> : <CancelOutlinedIcon sx={{ color: "#F87171", fontSize: 28 }} />}
+              <Typography variant="h6" sx={{ fontWeight: 700, color: isCorrect ? "#34D399" : "#F87171" }}>
                 {isCorrect ? "Self-scored: Correct" : "Self-scored: Incorrect"}
               </Typography>
             </Box>
@@ -483,7 +567,7 @@ function ShortAnswerRunner({
           maxRows={6}
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
-          placeholder="Type your answer..."
+          placeholder="Type your answer... (Ctrl+Enter to submit)"
           disabled={revealed}
           sx={{ mb: 3, "& .MuiOutlinedInput-root": { borderRadius: "12px", bgcolor: "rgba(255,255,255,0.02)" } }}
         />
@@ -492,7 +576,7 @@ function ShortAnswerRunner({
             variant="contained" 
             onClick={() => setRevealed(true)} 
             disabled={!answer.trim()}
-            sx={{ background: "var(--gradient-primary)", borderRadius: "8px", px: 4, py: 1.5, fontSize: "1.05rem" }}
+            sx={{ background: "var(--gradient-primary)", borderRadius: "12px", px: 4, py: 1.5, fontSize: "1.05rem", fontWeight: 700 }}
           >
             Submit Answer
           </Button>
@@ -531,7 +615,7 @@ function ShortAnswerRunner({
                   color="error"
                   startIcon={<CancelOutlinedIcon />}
                   onClick={() => setSelfScored(true)}
-                  sx={{ borderRadius: "12px", px: 4, borderWidth: 2, "&:hover": { borderWidth: 2 } }}
+                  sx={{ borderRadius: "12px", px: 4, borderWidth: 2, fontWeight: 700, "&:hover": { borderWidth: 2 } }}
                 >
                   Missed It
                 </Button>
@@ -541,7 +625,7 @@ function ShortAnswerRunner({
                   color="success"
                   startIcon={<CheckCircleOutlineOutlinedIcon />}
                   onClick={() => { onCorrect(); setSelfScored(true); }}
-                  sx={{ borderRadius: "12px", px: 4, background: "var(--gradient-success)", boxShadow: "0 4px 14px rgba(34,197,94,0.3)" }}
+                  sx={{ borderRadius: "12px", px: 4, background: "var(--gradient-success)", boxShadow: "0 4px 14px rgba(34,197,94,0.3)", fontWeight: 700 }}
                 >
                   I Got It
                 </Button>
@@ -561,7 +645,7 @@ function ShortAnswerRunner({
                   setRevealed(false);
                   setSelfScored(false);
                 }}
-                sx={{ background: "var(--gradient-primary)", borderRadius: "8px", px: 4, py: 1.5, fontSize: "1.05rem" }}
+                sx={{ background: "var(--gradient-primary)", borderRadius: "12px", px: 4, py: 1.5, fontSize: "1.05rem", fontWeight: 700 }}
               >
                 {current + 1 >= questions.length ? "See Results" : "Next Question"}
               </Button>
@@ -600,9 +684,34 @@ function FlashcardRunner({
 }) {
   const [flipped, setFlipped] = useState(false);
 
+  // Keyboard Navigation Flashcards
+  useEffect(() => {
+    if (finished || saving || readOnly) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.key === " " || e.key === "Enter") && !flipped) {
+        e.preventDefault();
+        setFlipped(true);
+      } else if (flipped) {
+        if (e.key === "c" || e.key === "g") {
+          const ans: QuizAnswer = { got_it: true };
+          onGotIt();
+          setFlipped(false);
+          onNext(ans);
+        } else if (e.key === "i" || e.key === "m") {
+          const ans: QuizAnswer = { got_it: false };
+          setFlipped(false);
+          onNext(ans);
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [flipped, onGotIt, onNext, finished, saving, readOnly]);
+
   if (finished || saving) return <ScoreCard score={score} total={items.length} onRestart={onRestart} readOnly={readOnly} saving={saving} />;
 
   const card = items[current];
+  if (!card) return null;
   const saved = savedAnswers[current] as { got_it: boolean } | undefined;
 
   if (readOnly && saved) {
@@ -627,10 +736,10 @@ function FlashcardRunner({
             <Typography variant="caption" sx={{ color: "text.disabled", mb: 2, textAlign: "center", fontWeight: 700, letterSpacing: "0.1em" }}>ANSWER</Typography>
             <Typography variant="h6" sx={{ textAlign: "center", fontWeight: 400, color: "text.secondary" }}><LatexText text={card.back} /></Typography>
           </Paper>
-          <Paper className="glass-card" sx={{ p: 3, mb: 3, borderRadius: "16px", borderLeft: `4px solid ${isCorrect ? "#22c55e" : "#ef4444"}`, bgcolor: isCorrect ? "rgba(34,197,94,0.05)" : "rgba(239,68,68,0.05)" }}>
+          <Paper className="glass-card" sx={{ p: 3, mb: 3, borderRadius: "16px", borderLeft: `4px solid ${isCorrect ? "#34D399" : "#F87171"}`, bgcolor: isCorrect ? "rgba(52,211,153,0.05)" : "rgba(248,113,113,0.05)" }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-              {isCorrect ? <CheckCircleOutlineOutlinedIcon sx={{ color: "#22c55e", fontSize: 28 }} /> : <CancelOutlinedIcon sx={{ color: "#ef4444", fontSize: 28 }} />}
-              <Typography variant="h6" sx={{ fontWeight: 700, color: isCorrect ? "#22c55e" : "#ef4444" }}>
+              {isCorrect ? <CheckCircleOutlineOutlinedIcon sx={{ color: "#34D399", fontSize: 28 }} /> : <CancelOutlinedIcon sx={{ color: "#F87171", fontSize: 28 }} />}
+              <Typography variant="h6" sx={{ fontWeight: 700, color: isCorrect ? "#34D399" : "#F87171" }}>
                 {isCorrect ? "Self-scored: Got it" : "Self-scored: Missed it"}
               </Typography>
             </Box>
@@ -648,38 +757,61 @@ function FlashcardRunner({
   return (
     <Box>
       <ProgressBar current={current} total={items.length} />
-      <Paper
-        className="glass-card"
-        onClick={() => !flipped && setFlipped(true)}
-        sx={{
-          p: 6,
-          borderRadius: "24px",
-          minHeight: 340,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          cursor: flipped ? "default" : "pointer",
-          transition: "all 0.3s ease",
-          border: flipped ? "1px solid var(--accent-purple)" : "1px solid var(--border)",
-          boxShadow: flipped ? "0 0 40px rgba(139, 92, 246, 0.15)" : "none",
-          "&:hover": flipped ? {} : { transform: "translateY(-4px)", boxShadow: "0 12px 32px rgba(0,0,0,0.2)", borderColor: "rgba(255,255,255,0.2)" },
-        }}
-      >
-        <Typography variant="caption" sx={{ color: "text.disabled", mb: 2, textAlign: "center", fontWeight: 700, letterSpacing: "0.1em" }}>
-          {flipped ? "ANSWER" : "QUESTION — CLICK TO REVEAL"}
-        </Typography>
-        <Typography variant="h4" sx={{ fontWeight: 600, textAlign: "center", mb: flipped ? 4 : 0, lineHeight: 1.4 }}>
-          <LatexText text={flipped ? card.back : card.front} />
-        </Typography>
-        {!flipped && card.hint && (
-          <Typography variant="body2" sx={{ mt: 4, textAlign: "center", fontStyle: "italic", color: "text.secondary", p: 2, bgcolor: "rgba(255,255,255,0.02)", borderRadius: "12px", border: "1px dashed var(--border)" }}>
-            Hint: <LatexText text={card.hint} />
-          </Typography>
-        )}
-      </Paper>
+      
+      {/* 3D Flip Card Container */}
+      <Box className="flashcard-container" sx={{ mb: 4 }}>
+        <Box className={`flashcard-inner ${flipped ? "flashcard-flipped" : ""}`}>
+          
+          {/* Front Face */}
+          <Paper
+            className="flashcard-front glass-card"
+            onClick={() => !flipped && setFlipped(true)}
+            sx={{
+              p: 6,
+              borderRadius: "24px",
+              cursor: flipped ? "default" : "pointer",
+              boxShadow: "none",
+              border: "1px solid var(--border)",
+              "&:hover": flipped ? {} : { transform: "translateY(-4px)", boxShadow: "0 12px 32px rgba(0,0,0,0.2)", borderColor: "rgba(255,255,255,0.2)" },
+              transition: "transform 0.2s"
+            }}
+          >
+            <Typography variant="caption" sx={{ color: "text.disabled", mb: 3, textAlign: "center", fontWeight: 700, letterSpacing: "0.1em" }}>
+              QUESTION — CLICK OR PRESS SPACE TO REVEAL
+            </Typography>
+            <Typography variant="h4" sx={{ fontWeight: 700, textAlign: "center", lineHeight: 1.4 }}>
+              <LatexText text={card.front} />
+            </Typography>
+            {card.hint && (
+              <Typography variant="body2" sx={{ mt: 4, textAlign: "center", fontStyle: "italic", color: "text.secondary", p: 2, bgcolor: "rgba(255,255,255,0.02)", borderRadius: "12px", border: "1px dashed var(--border)" }}>
+                Hint: <LatexText text={card.hint} />
+              </Typography>
+            )}
+          </Paper>
+
+          {/* Back Face */}
+          <Paper
+            className="flashcard-back glass-card"
+            sx={{
+              p: 6,
+              borderRadius: "24px",
+              border: "1px solid var(--accent-purple)",
+              boxShadow: "0 0 40px rgba(139, 92, 246, 0.15)",
+            }}
+          >
+            <Typography variant="caption" sx={{ color: "text.disabled", mb: 3, textAlign: "center", fontWeight: 700, letterSpacing: "0.1em" }}>
+              ANSWER
+            </Typography>
+            <Typography variant="h4" sx={{ fontWeight: 700, textAlign: "center", lineHeight: 1.4, mb: 4 }}>
+              <LatexText text={card.back} />
+            </Typography>
+          </Paper>
+
+        </Box>
+      </Box>
 
       {flipped && (
-        <Box sx={{ display: "flex", justifyContent: "center", gap: 3, mt: 4 }}>
+        <Box sx={{ display: "flex", justifyContent: "center", gap: 3, mt: 4 }} className="animate-fade-in">
           <Button
             variant="outlined"
             size="large"
@@ -690,7 +822,7 @@ function FlashcardRunner({
               setFlipped(false);
               onNext(ans);
             }}
-            sx={{ borderRadius: "12px", px: 5, py: 2, borderWidth: 2, fontSize: "1.1rem", fontWeight: 600, "&:hover": { borderWidth: 2 } }}
+            sx={{ borderRadius: "12px", px: 5, py: 2, borderWidth: 2, fontSize: "1.1rem", fontWeight: 700, "&:hover": { borderWidth: 2 } }}
           >
             Missed It
           </Button>
@@ -705,7 +837,7 @@ function FlashcardRunner({
               setFlipped(false);
               onNext(ans);
             }}
-            sx={{ borderRadius: "12px", px: 5, py: 2, background: "var(--gradient-success)", boxShadow: "0 8px 24px rgba(34,197,94,0.3)", fontSize: "1.1rem", fontWeight: 600 }}
+            sx={{ borderRadius: "12px", px: 5, py: 2, background: "var(--gradient-success)", boxShadow: "0 8px 24px rgba(34,197,94,0.3)", fontSize: "1.1rem", fontWeight: 700 }}
           >
             Got It
           </Button>

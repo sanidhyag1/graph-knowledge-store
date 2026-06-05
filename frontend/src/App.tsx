@@ -7,16 +7,16 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 
 const HomePage = React.lazy(() => import("./pages/HomePage"));
-const ArticlesBrowsePage = React.lazy(() => import("./pages/ArticlesBrowsePage"));
-const BookmarksPage = React.lazy(() => import("./pages/BookmarksPage"));
+const LibraryPage = React.lazy(() => import("./pages/LibraryPage"));
 const EditorPage = React.lazy(() => import("./pages/EditorPage"));
 const ArticlePage = React.lazy(() => import("./pages/ArticlePage"));
 const SearchPage = React.lazy(() => import("./pages/SearchPage"));
 const QuizPage = React.lazy(() => import("./pages/QuizPage"));
-const StudyPage = React.lazy(() => import("./pages/StudyPage"));
+
 const ChatPage = React.lazy(() => import("./pages/ChatPage"));
 const LLMDashboardPage = React.lazy(() => import("./pages/LLMDashboardPage"));
 const ObsidianPage = React.lazy(() => import("./pages/ObsidianPage"));
+
 const NotFoundPage = React.lazy(() => import("./pages/NotFoundPage"));
 
 function LoadingFallback() {
@@ -73,17 +73,18 @@ export default function App() {
             <Routes>
               <Route element={<Layout />}>
                 <Route path="/" element={<HomePage />} />
-                <Route path="/articles" element={<ArticlesBrowsePage />} />
-                <Route path="/bookmarks" element={<BookmarksPage />} />
+                <Route path="/library" element={<LibraryPage />} />
+                <Route path="/library/:id" element={<LibraryPage />} />
                 <Route path="/editor" element={<EditorPage />} />
                 <Route path="/editor/:id" element={<EditorPage />} />
                 <Route path="/article/:id" element={<ArticlePage />} />
                 <Route path="/search" element={<SearchPage />} />
                 <Route path="/quiz" element={<QuizPage />} />
-                <Route path="/study" element={<StudyPage />} />
+
                 <Route path="/chat" element={<ChatPage />} />
                 <Route path="/llm-monitor" element={<LLMDashboardPage />} />
                 <Route path="/obsidian" element={<ObsidianPage />} />
+
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Routes>
