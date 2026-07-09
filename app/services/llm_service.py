@@ -13,7 +13,7 @@ _embedding_client: OpenAI | None = None
 def get_client() -> OpenAI:
     global _client
     if _client is None:
-        _client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key)
+        _client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=60.0)
     return _client
 
 
@@ -22,7 +22,7 @@ def get_embedding_client() -> OpenAI:
     base_url = settings.llm_embedding_base_url or settings.llm_base_url
     api_key = settings.llm_embedding_api_key or settings.llm_api_key
     if _embedding_client is None:
-        _embedding_client = OpenAI(base_url=base_url, api_key=api_key)
+        _embedding_client = OpenAI(base_url=base_url, api_key=api_key, timeout=60.0)
     return _embedding_client
 
 
@@ -42,7 +42,7 @@ def _call_llm(
             "model": settings.llm_chat_model,
             "messages": messages,
             "temperature": temperature,
-            "extra_body": {"num_ctx": ctx},
+            "extra_body": {"options": {"num_ctx": ctx}},
         }
         if max_tokens is not None:
             kwargs["max_tokens"] = max_tokens
@@ -85,7 +85,7 @@ def chat_messages_stream(messages: list[dict], num_ctx: int | None = None):
         messages=messages,
         temperature=0.1,
         stream=True,
-        extra_body={"num_ctx": ctx},
+        extra_body={"options": {"num_ctx": ctx}},
     )
     for chunk in stream:
         delta = chunk.choices[0].delta if chunk.choices else None
@@ -136,7 +136,7 @@ def generate_title(content: str) -> str:
             ],
             temperature=0.3,
             max_tokens=50,
-            extra_body={"num_ctx": settings.llm_num_ctx},
+            extra_body={"options": {"num_ctx": settings.llm_num_ctx}},
         )
         title = response.choices[0].message.content.strip()
         if len(title) > 500:
@@ -221,7 +221,7 @@ def fix_equation_snippet(text: str) -> str:
                 {"role": "user", "content": text},
             ],
             temperature=0.0,
-            extra_body={"num_ctx": min(4096, settings.llm_num_ctx)},
+            extra_body={"options": {"num_ctx": min(4096, settings.llm_num_ctx)}},
         )
         fixed = (response.choices[0].message.content or "").strip()
         if not fixed:

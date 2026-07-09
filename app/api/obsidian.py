@@ -14,7 +14,8 @@ router = APIRouter(prefix="/api/obsidian", tags=["obsidian"])
 
 
 class TrackRequest(BaseModel):
-    paths: list[str]
+    paths: list[str] = []
+    folders: list[str] = []
 
 
 class SettingsRequest(BaseModel):
@@ -45,12 +46,17 @@ async def browse_vault(
 
     entries = obsidian_service.browse_vault(path)
 
-    # Mark tracked files
+    # Mark tracked files and folders
     tracked_files = await obsidian_service.get_tracked_files(session)
     tracked_paths = {tf["relative_path"] for tf in tracked_files}
+    tracked_folders = await obsidian_service.get_tracked_folders(session)
+    tracked_folder_paths = {tf["path"] for tf in tracked_folders}
+
     for entry in entries:
         if not entry["is_dir"]:
             entry["is_tracked"] = entry["path"] in tracked_paths
+        else:
+            entry["is_tracked"] = entry["path"] in tracked_folder_paths
 
     return {"entries": entries, "current_path": path}
 
@@ -58,7 +64,8 @@ async def browse_vault(
 @router.get("/tracked")
 async def list_tracked(session: AsyncSession = Depends(get_session)):
     files = await obsidian_service.get_tracked_files(session)
-    return {"files": files}
+    folders = await obsidian_service.get_tracked_folders(session)
+    return {"files": files, "folders": folders}
 
 
 @router.post("/track")
@@ -68,8 +75,16 @@ async def track_files(
 ):
     if not settings.obsidian_vault_path:
         raise HTTPException(status_code=400, detail="Obsidian vault path not configured")
-    count = await obsidian_service.track_files(session, data.paths)
-    return {"tracked": count}
+    
+    count_files = 0
+    if data.paths:
+        count_files = await obsidian_service.track_files(session, data.paths)
+        
+    count_folders = 0
+    if data.folders:
+        count_folders = await obsidian_service.track_folders(session, data.folders)
+        
+    return {"tracked": count_files, "tracked_folders": count_folders}
 
 
 @router.post("/untrack")
@@ -77,8 +92,15 @@ async def untrack_files(
     data: TrackRequest,
     session: AsyncSession = Depends(get_session),
 ):
-    count = await obsidian_service.untrack_files(session, data.paths)
-    return {"untracked": count}
+    count_files = 0
+    if data.paths:
+        count_files = await obsidian_service.untrack_files(session, data.paths)
+        
+    count_folders = 0
+    if data.folders:
+        count_folders = await obsidian_service.untrack_folders(session, data.folders)
+        
+    return {"untracked": count_files, "untracked_folders": count_folders}
 
 
 @router.post("/sync", status_code=202)

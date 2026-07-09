@@ -10,7 +10,7 @@ from app.schemas.article import (
     ArticleUpdate,
     TagsUpdateRequest,
 )
-from app.services import article_service, embedding_service as emb_service
+from app.services import article_service
 
 router = APIRouter(prefix="/api/articles", tags=["articles"])
 

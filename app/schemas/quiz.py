@@ -15,7 +15,7 @@ class QuizGenerateRequest(BaseModel):
 class ArticleQuizRequest(BaseModel):
     quiz_type: str = Field(pattern="^(mcq|short_answer|flashcard)$")
     num_questions: int = Field(default=5, ge=1, le=15)
-    include_related: bool = True
+    include_related: bool = False
 
 
 class WeakAreasRequest(BaseModel):

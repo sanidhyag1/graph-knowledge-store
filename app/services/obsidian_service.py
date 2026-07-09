@@ -1,16 +1,16 @@
 import hashlib
 import logging
 import re
-import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.article import Article
 from app.models.obsidian_tracked_file import ObsidianTrackedFile
+from app.models.obsidian_tracked_folder import ObsidianTrackedFolder
 
 logger = logging.getLogger(__name__)
 
@@ -154,12 +154,15 @@ def browse_vault(subpath: str = "") -> list[dict]:
         
         relative = str(item.relative_to(vault))
         
+        # Normalize relative path to posix
+        relative = Path(relative).as_posix()
+
         if item.is_dir():
             entries.append({
                 "name": item.name,
                 "path": relative,
                 "is_dir": True,
-                "is_tracked": False,
+                "is_tracked": False, # Will be updated by caller
             })
         elif item.suffix.lower() == ".md":
             entries.append({
@@ -266,11 +269,18 @@ async def get_tracked_files(session: AsyncSession) -> list[dict]:
     return files
 
 
+async def get_tracked_folders(session: AsyncSession) -> list[dict]:
+    result = await session.execute(
+        select(ObsidianTrackedFolder).order_by(ObsidianTrackedFolder.path)
+    )
+    tracked = result.scalars().all()
+    return [{"id": str(tf.id), "path": tf.path} for tf in tracked]
+
+
 async def track_files(
     session: AsyncSession, paths: list[str]
 ) -> int:
     """Track files and create articles for them."""
-    from app.services.article_service import _enrich_article
 
     vault = _vault_path()
     tracked_count = 0
@@ -350,11 +360,81 @@ async def untrack_files(session: AsyncSession, paths: list[str]) -> int:
     return count
 
 
+async def track_folders(session: AsyncSession, paths: list[str]) -> int:
+    """Track folders and immediately track their contained files."""
+    vault = _vault_path()
+    tracked_count = 0
+    new_files_to_track = []
+    
+    for rel_path in paths:
+        # Normalize
+        rel_path = Path(rel_path).as_posix()
+        existing = await session.execute(
+            select(ObsidianTrackedFolder).where(ObsidianTrackedFolder.path == rel_path)
+        )
+        if existing.scalar_one_or_none():
+            continue
+            
+        folder_path = vault / rel_path
+        if not folder_path.exists() or not folder_path.is_dir():
+            continue
+            
+        tracked_folder = ObsidianTrackedFolder(path=rel_path)
+        session.add(tracked_folder)
+        tracked_count += 1
+        
+        for md_file in folder_path.rglob("*.md"):
+            child_rel = str(md_file.relative_to(vault))
+            child_rel_posix = Path(child_rel).as_posix()
+            new_files_to_track.append(child_rel_posix)
+
+    await session.commit()
+    
+    if new_files_to_track:
+        new_files_to_track = list(set(new_files_to_track))
+        await track_files(session, new_files_to_track)
+        
+    return tracked_count
+
+
+async def untrack_folders(session: AsyncSession, paths: list[str]) -> int:
+    """Remove folders from tracking."""
+    count = 0
+    for rel_path in paths:
+        rel_path = Path(rel_path).as_posix()
+        result = await session.execute(
+            select(ObsidianTrackedFolder).where(ObsidianTrackedFolder.path == rel_path)
+        )
+        tracked = result.scalar_one_or_none()
+        if tracked:
+            await session.delete(tracked)
+            count += 1
+    await session.commit()
+    return count
+
+
 async def sync_tracked_files(session: AsyncSession) -> dict:
     """Sync all tracked files. Returns {synced: int, errors: int, missing: int}."""
-    from app.services.article_service import _enrich_article
-    import asyncio
 
+    vault = _vault_path()
+
+    # 1. Discover new files in tracked folders
+    result_folders = await session.execute(select(ObsidianTrackedFolder))
+    tracked_folders = result_folders.scalars().all()
+    
+    new_files_to_track = []
+    for tf_folder in tracked_folders:
+        folder_path = vault / tf_folder.path
+        if folder_path.exists() and folder_path.is_dir():
+            for md_file in folder_path.rglob("*.md"):
+                rel_path = str(md_file.relative_to(vault))
+                rel_path_posix = Path(rel_path).as_posix()
+                new_files_to_track.append(rel_path_posix)
+                
+    if new_files_to_track:
+        await track_files(session, new_files_to_track)
+
+    # 2. Sync all tracked files
     result = await session.execute(select(ObsidianTrackedFile))
     tracked_files = result.scalars().all()
 

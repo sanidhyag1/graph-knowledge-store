@@ -303,6 +303,11 @@ export interface TrackedFile {
   status: string;
 }
 
+export interface TrackedFolder {
+  id: string;
+  path: string;
+}
+
 export interface ObsidianStatus {
   configured: boolean;
   vault_path: string;
@@ -383,8 +388,11 @@ export const api = {
   generateQuiz: (data: { topics?: string[]; keywords?: string[]; quiz_type: QuizType; num_questions: number; all_articles?: boolean; article_ids?: string[] }) =>
     request<QuizGenerateResponse>("/quiz/generate", { method: "POST", body: JSON.stringify(data) }),
 
-  generateArticleQuiz: (articleId: string, data: { quiz_type: QuizType; num_questions: number }) =>
+  generateArticleQuiz: (articleId: string, data: { quiz_type: QuizType; num_questions: number; include_related?: boolean }) =>
     request<QuizGenerateResponse>(`/quiz/generate/article/${articleId}`, { method: "POST", body: JSON.stringify(data) }),
+
+  getArticleQuiz: (articleId: string) =>
+    request<QuizResponse | null>(`/quiz/article/${articleId}`),
 
   generateWeakAreasQuiz: (quizType: string, numQuestions = 5) =>
     request<QuizGenerateResponse>("/quiz/generate/weak", { method: "POST", body: JSON.stringify({ quiz_type: quizType, num_questions: numQuestions }) }),
@@ -558,9 +566,9 @@ export const api = {
   // Obsidian
   obsidianStatus: () => request<ObsidianStatus>("/obsidian/status"),
   obsidianBrowse: (path = "") => request<{ entries: VaultEntry[]; current_path: string }>(`/obsidian/browse?path=${encodeURIComponent(path)}`),
-  obsidianTracked: () => request<{ files: TrackedFile[] }>("/obsidian/tracked"),
-  obsidianTrack: (paths: string[]) => request<{ tracked: number }>("/obsidian/track", { method: "POST", body: JSON.stringify({ paths }) }),
-  obsidianUntrack: (paths: string[]) => request<{ untracked: number }>("/obsidian/untrack", { method: "POST", body: JSON.stringify({ paths }) }),
+  obsidianTracked: () => request<{ files: TrackedFile[], folders: TrackedFolder[] }>("/obsidian/tracked"),
+  obsidianTrack: (paths: string[], folders: string[] = []) => request<{ tracked: number, tracked_folders: number }>("/obsidian/track", { method: "POST", body: JSON.stringify({ paths, folders }) }),
+  obsidianUntrack: (paths: string[], folders: string[] = []) => request<{ untracked: number, untracked_folders: number }>("/obsidian/untrack", { method: "POST", body: JSON.stringify({ paths, folders }) }),
   obsidianSync: () =>
     request<QueuedResponse>("/obsidian/sync", { method: "POST" }),
   obsidianUpdateSettings: (data: { attachment_path: string }) => request<{ attachment_path: string }>("/obsidian/settings", { method: "POST", body: JSON.stringify(data) }),

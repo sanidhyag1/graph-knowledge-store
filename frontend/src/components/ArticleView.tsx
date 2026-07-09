@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useSnackbar } from "notistack";
 import Fuse from "fuse.js";
-import { api, type Article, type QuizType, type DeckInfo } from "../api/client";
+import { api, type Article, type QuizType, type DeckInfo, type QuizResponse } from "../api/client";
 import MarkdownPreview from "./MarkdownPreview";
 import StudySessionModal from "./StudySessionModal";
 import Typography from "@mui/material/Typography";
@@ -20,6 +20,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
 import CircularProgress from "@mui/material/CircularProgress";
+import Checkbox from "@mui/material/Checkbox";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
@@ -62,6 +63,43 @@ export default function ArticleView() {
   const [deck, setDeck] = useState<DeckInfo | null>(null);
   const [studyOpen, setStudyOpen] = useState(false);
   const [generatingCards, setGeneratingCards] = useState(false);
+  const [articleQuiz, setArticleQuiz] = useState<QuizResponse | null>(null);
+  const [articleQuizLoading, setArticleQuizLoading] = useState(false);
+  const [includeRelated, setIncludeRelated] = useState(false);
+
+  const loadArticleQuiz = useCallback(async () => {
+    setArticleQuizLoading(true);
+    try {
+      const q = await api.getArticleQuiz(id);
+      setArticleQuiz(q);
+    } catch {}
+    setArticleQuizLoading(false);
+  }, [id]);
+
+  useEffect(() => {
+    loadArticleQuiz();
+  }, [loadArticleQuiz]);
+
+  useEffect(() => {
+    if (!articleQuiz || articleQuiz.status !== "generating") return;
+
+    const interval = setInterval(async () => {
+      try {
+        const q = await api.getArticleQuiz(id);
+        if (q) {
+          setArticleQuiz(q);
+          if (q.status !== "generating") {
+            clearInterval(interval);
+          }
+        }
+      } catch {
+        clearInterval(interval);
+      }
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [articleQuiz, id]);
+
   const tagInputRef = useRef<HTMLInputElement>(null);
   const tagContainerRef = useRef<HTMLDivElement>(null);
   const { enqueueSnackbar } = useSnackbar();
@@ -135,12 +173,20 @@ export default function ArticleView() {
     if (!article) return;
     setQuizLoading(true);
     try {
-      const res = await api.generateArticleQuiz(article.id, { quiz_type: quizType, num_questions: 10 });
-      localStorage.setItem(ACTIVE_QUIZ_KEY, res.quiz_id);
-      navigate("/quiz");
+      await api.generateArticleQuiz(article.id, { quiz_type: quizType, num_questions: 10, include_related: includeRelated });
+      enqueueSnackbar("Quiz generation queued...", { variant: "info" });
+      await loadArticleQuiz();
     } catch (err) {
+      enqueueSnackbar("Failed to start quiz generation", { variant: "error" });
+    } finally {
       setQuizLoading(false);
     }
+  }
+
+  function handleTakeQuiz() {
+    if (!articleQuiz) return;
+    localStorage.setItem(ACTIVE_QUIZ_KEY, articleQuiz.quiz_id);
+    navigate("/quiz");
   }
 
   function handleCopyMarkdown() {
@@ -227,15 +273,92 @@ export default function ArticleView() {
               )}
             </Box>
 
-            <Tooltip title="Quiz">
-              <IconButton
-                onClick={(e) => setQuizAnchor(e.currentTarget)}
-                disabled={quizLoading}
-                sx={{ bgcolor: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", "&:hover": { bgcolor: "rgba(255,255,255,0.1)", color: "var(--accent-purple)", borderColor: "var(--accent-purple)" } }}
-              >
-                {quizLoading ? <CircularProgress size={20} color="inherit" /> : <QuizOutlinedIcon />}
-              </IconButton>
-            </Tooltip>
+            {/* Quiz Button */}
+            <Box sx={{ position: "relative" }}>
+              {!articleQuiz ? (
+                <Button
+                  variant="outlined"
+                  startIcon={<QuizOutlinedIcon />}
+                  onClick={(e) => setQuizAnchor(e.currentTarget)}
+                  disabled={quizLoading || articleQuizLoading}
+                  sx={{
+                    borderRadius: "12px",
+                    px: 3,
+                    py: 1,
+                    height: 40,
+                    borderColor: "var(--border)",
+                    color: "text.primary",
+                    fontWeight: 700,
+                    "&:hover": { borderColor: "var(--accent-purple)", color: "var(--accent-purple)", bgcolor: "rgba(139, 92, 246, 0.05)" }
+                  }}
+                >
+                  {articleQuizLoading ? <CircularProgress size={16} color="inherit" /> : "Generate Quiz"}
+                </Button>
+              ) : articleQuiz.status === "generating" ? (
+                <Button
+                  variant="outlined"
+                  disabled
+                  startIcon={<CircularProgress size={16} sx={{ color: "var(--accent-purple)" }} />}
+                  sx={{
+                    borderRadius: "12px",
+                    px: 3,
+                    py: 1,
+                    height: 40,
+                    borderColor: "var(--border)",
+                    color: "text.secondary",
+                    fontWeight: 700,
+                  }}
+                >
+                  Generating Quiz...
+                </Button>
+              ) : articleQuiz.status === "completed" ? (
+                <Button
+                  variant="contained"
+                  startIcon={<QuizOutlinedIcon />}
+                  onClick={handleTakeQuiz}
+                  sx={{
+                    borderRadius: "12px",
+                    px: 3,
+                    py: 1,
+                    height: 40,
+                    background: "var(--gradient-success)",
+                    boxShadow: "0 4px 16px rgba(16, 185, 129, 0.2)",
+                    fontWeight: 700,
+                    "&:hover": { transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(16, 185, 129, 0.3)" }
+                  }}
+                >
+                  Review Quiz
+                </Button>
+              ) : (
+                <Button
+                  variant="contained"
+                  startIcon={<QuizOutlinedIcon />}
+                  onClick={handleTakeQuiz}
+                  sx={{
+                    borderRadius: "12px",
+                    px: 3,
+                    py: 1,
+                    height: 40,
+                    background: "var(--gradient-primary)",
+                    boxShadow: "0 4px 16px rgba(139, 92, 246, 0.3)",
+                    fontWeight: 700,
+                    "&:hover": { transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(139, 92, 246, 0.4)" }
+                  }}
+                >
+                  Take Quiz
+                </Button>
+              )}
+              {articleQuiz && articleQuiz.status === "completed" && articleQuiz.score !== null && articleQuiz.total !== null && (
+                <Typography variant="caption" sx={{ position: "absolute", top: "100%", left: 0, right: 0, textAlign: "center", mt: 0.5, color: articleQuiz.score / articleQuiz.total >= 0.8 ? "var(--accent-success)" : "text.secondary", fontWeight: 700, letterSpacing: "0.05em", whiteSpace: "nowrap" }}>
+                  SCORE: {articleQuiz.score}/{articleQuiz.total} ({Math.round(articleQuiz.score / articleQuiz.total * 100)}%)
+                </Typography>
+              )}
+              {articleQuiz && articleQuiz.status === "ready" && (
+                <Typography variant="caption" sx={{ position: "absolute", top: "100%", left: 0, right: 0, textAlign: "center", mt: 0.5, color: "var(--accent-purple)", fontWeight: 700, letterSpacing: "0.05em", whiteSpace: "nowrap" }}>
+                  QUIZ READY
+                </Typography>
+              )}
+            </Box>
             
             <Tooltip title="More Actions">
               <IconButton
@@ -259,6 +382,43 @@ export default function ArticleView() {
                   <ListItemText sx={{ fontWeight: 500 }}>{qt.label}</ListItemText>
                 </MenuItem>
               ))}
+              <Divider sx={{ borderColor: "var(--border)", my: 0.5 }} />
+              <MenuItem
+                disableRipple
+                sx={{
+                  "&:hover": { bgcolor: "transparent" },
+                  cursor: "default",
+                  py: 0.5,
+                  px: 2,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1
+                }}
+              >
+                <Checkbox
+                  size="small"
+                  checked={includeRelated}
+                  onChange={(e) => setIncludeRelated(e.target.checked)}
+                  sx={{
+                    color: "var(--border)",
+                    "&.Mui-checked": {
+                      color: "var(--accent-purple)",
+                    },
+                    p: 0,
+                  }}
+                />
+                <ListItemText
+                  onClick={() => setIncludeRelated(!includeRelated)}
+                  sx={{ cursor: "pointer", m: 0 }}
+                >
+                  <Typography
+                    variant="body2"
+                    sx={{ color: "text.secondary", fontWeight: 500, userSelect: "none" }}
+                  >
+                    Include related articles
+                  </Typography>
+                </ListItemText>
+              </MenuItem>
             </Menu>
 
             {/* More Actions Menu */}
@@ -282,6 +442,14 @@ export default function ArticleView() {
                 <MenuItem onClick={() => { setMoreAnchor(null); navigate(`/editor/${article.id}`); }}>
                   <ListItemIcon sx={{ color: "text.secondary" }}><EditOutlinedIcon fontSize="small" /></ListItemIcon>
                   <ListItemText sx={{ color: "var(--text-primary)" }}>Edit</ListItemText>
+                </MenuItem>
+              )}
+              {articleQuiz && (
+                <MenuItem onClick={(e) => { setMoreAnchor(null); setQuizAnchor(e.currentTarget); }} disabled={quizLoading}>
+                  <ListItemIcon sx={{ color: "var(--accent-purple)" }}>
+                    <QuizOutlinedIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText sx={{ color: "var(--text-primary)" }}>Regenerate Quiz</ListItemText>
                 </MenuItem>
               )}
               <Divider sx={{ borderColor: "var(--border)", my: 0.5 }} />

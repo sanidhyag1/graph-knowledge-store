@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSnackbar } from "notistack";
-import { api, type VaultEntry, type TrackedFile, type ObsidianStatus } from "../api/client";
+import { api, type VaultEntry, type TrackedFile, type TrackedFolder, type ObsidianStatus } from "../api/client";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
@@ -55,6 +55,7 @@ export default function ObsidianPage() {
   const [currentPath, setCurrentPath] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [tracked, setTracked] = useState<TrackedFile[]>([]);
+  const [trackedFolders, setTrackedFolders] = useState<TrackedFolder[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [tracking, setTracking] = useState(false);
@@ -86,8 +87,9 @@ export default function ObsidianPage() {
     try {
       const data = await api.obsidianTracked();
       setTracked(data.files);
+      setTrackedFolders(data.folders);
     } catch {
-      enqueueSnackbar("Failed to load tracked files", { variant: "error" });
+      enqueueSnackbar("Failed to load tracked items", { variant: "error" });
     }
   }, [enqueueSnackbar]);
 
@@ -125,23 +127,27 @@ export default function ObsidianPage() {
     if (selected.size === 0) return;
     setTracking(true);
     try {
-      const res = await api.obsidianTrack(Array.from(selected));
-      enqueueSnackbar(`Tracked ${res.tracked} file(s)`, { variant: "success" });
+      const paths = Array.from(selected);
+      const files = paths.filter((p) => !entries.find((e) => e.path === p)?.is_dir);
+      const folders = paths.filter((p) => entries.find((e) => e.path === p)?.is_dir);
+
+      const res = await api.obsidianTrack(files, folders);
+      enqueueSnackbar(`Tracked ${res.tracked} file(s) and ${res.tracked_folders} folder(s)`, { variant: "success" });
       setSelected(new Set());
       await Promise.all([loadEntries(currentPath), loadTracked(), loadStatus()]);
     } catch {
-      enqueueSnackbar("Failed to track files", { variant: "error" });
+      enqueueSnackbar("Failed to track items", { variant: "error" });
     }
     setTracking(false);
   }
 
-  async function handleUntrack(paths: string[]) {
+  async function handleUntrack(paths: string[], folders: string[] = []) {
     try {
-      const res = await api.obsidianUntrack(paths);
-      enqueueSnackbar(`Untracked ${res.untracked} file(s)`, { variant: "success" });
+      const res = await api.obsidianUntrack(paths, folders);
+      enqueueSnackbar(`Untracked ${res.untracked} file(s) and ${res.untracked_folders} folder(s)`, { variant: "success" });
       await Promise.all([loadEntries(currentPath), loadTracked(), loadStatus()]);
     } catch {
-      enqueueSnackbar("Failed to untrack file", { variant: "error" });
+      enqueueSnackbar("Failed to untrack items", { variant: "error" });
     }
   }
 
@@ -328,18 +334,24 @@ export default function ObsidianPage() {
                   }}
                   onClick={entry.is_dir ? () => navigateTo(entry.path) : undefined}
                 >
+                  <Box sx={{ display: "flex", alignItems: "center", width: 24, justifyContent: "center", mr: 1 }}>
+                    {entry.is_tracked ? (
+                      <CheckCircleOutlinedIcon sx={{ color: "success.main", fontSize: 20 }} />
+                    ) : (entry.is_dir || entry.name.endsWith(".md")) ? (
+                      <Checkbox
+                        size="small"
+                        checked={selected.has(entry.path)}
+                        onChange={(e) => { e.stopPropagation(); toggleSelect(entry.path); }}
+                        onClick={(e) => e.stopPropagation()}
+                        sx={{ p: 0 }}
+                      />
+                    ) : null}
+                  </Box>
+
                   {entry.is_dir ? (
                     <FolderOutlinedIcon sx={{ color: "warning.main", fontSize: 22 }} />
-                  ) : entry.is_tracked ? (
-                    <CheckCircleOutlinedIcon sx={{ color: "success.main", fontSize: 22 }} />
                   ) : entry.name.endsWith(".md") ? (
-                    <Checkbox
-                      size="small"
-                      checked={selected.has(entry.path)}
-                      onChange={(e) => { e.stopPropagation(); toggleSelect(entry.path); }}
-                      onClick={(e) => e.stopPropagation()}
-                      sx={{ p: 0 }}
-                    />
+                    <InsertDriveFileOutlinedIcon sx={{ color: "text.primary", fontSize: 22 }} />
                   ) : (
                     <InsertDriveFileOutlinedIcon sx={{ color: "text.disabled", fontSize: 22 }} />
                   )}
@@ -366,8 +378,8 @@ export default function ObsidianPage() {
         <Paper className="glass-card" elevation={0} sx={{ p: 3, borderRadius: "20px", display: "flex", flexDirection: "column", height: 600 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
             <Box>
-              <Typography variant="h6" sx={{ fontWeight: 700 }}>Tracked Files</Typography>
-              <Typography variant="body2" color="text.secondary">{status.tracked_count} total</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>Tracked Items</Typography>
+              <Typography variant="body2" color="text.secondary">{status.tracked_count} files, {trackedFolders.length} folders</Typography>
             </Box>
             <Button
               size="small"
@@ -382,10 +394,10 @@ export default function ObsidianPage() {
           </Box>
 
           <Box sx={{ flex: 1, overflowY: "auto", mt: 1 }}>
-            {tracked.length === 0 ? (
+            {(tracked.length === 0 && trackedFolders.length === 0) ? (
               <Box sx={{ display: "flex", height: "100%", alignItems: "center", justifyContent: "center" }}>
                 <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", maxWidth: 250 }}>
-                  No tracked files yet. Use the vault browser to select and track .md files.
+                  No tracked items yet. Use the vault browser to select and track files or folders.
                 </Typography>
               </Box>
             ) : (
@@ -393,12 +405,41 @@ export default function ObsidianPage() {
                 <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ fontWeight: 600, bgcolor: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}>File</TableCell>
+                      <TableCell sx={{ fontWeight: 600, bgcolor: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}>Item</TableCell>
                       <TableCell sx={{ fontWeight: 600, bgcolor: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}>Status</TableCell>
                       <TableCell align="right" sx={{ fontWeight: 600, bgcolor: "var(--bg-card)", borderBottom: "1px solid var(--border)" }}>Actions</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
+                    {trackedFolders.map((folder) => {
+                      const foldername = folder.path.split("/").pop() || folder.path;
+                      return (
+                        <TableRow key={folder.id} hover sx={{ "& td": { borderBottom: "1px solid rgba(255,255,255,0.03)" } }}>
+                          <TableCell sx={{ py: 1.5, display: "flex", alignItems: "center", gap: 1 }}>
+                            <FolderOutlinedIcon sx={{ color: "warning.main", fontSize: 20 }} />
+                            <Tooltip title={folder.path} arrow>
+                              <Typography variant="body2" sx={{ fontWeight: 600, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {foldername}
+                              </Typography>
+                            </Tooltip>
+                          </TableCell>
+                          <TableCell sx={{ py: 1.5 }}><Chip label="Folder Sync" size="small" variant="outlined" sx={{ color: "warning.main", borderColor: "warning.main" }} /></TableCell>
+                          <TableCell align="right" sx={{ py: 1.5 }}>
+                            <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }}>
+                              <Tooltip title="Untrack Folder" arrow>
+                                <IconButton
+                                  size="small"
+                                  onClick={() => handleUntrack([], [folder.path])}
+                                  sx={{ color: "error.main", opacity: 0.6, "&:hover": { opacity: 1, bgcolor: "rgba(244,63,94,0.1)" } }}
+                                >
+                                  <DeleteOutlinedIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            </Box>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                     {tracked.map((file) => {
                       const filename = file.relative_path.split("/").pop() || file.relative_path;
                       return (
@@ -429,7 +470,7 @@ export default function ObsidianPage() {
                                   </IconButton>
                                 </Tooltip>
                               )}
-                              <Tooltip title="Untrack" arrow>
+                              <Tooltip title="Untrack File" arrow>
                                 <IconButton
                                   size="small"
                                   onClick={() => handleUntrack([file.relative_path])}

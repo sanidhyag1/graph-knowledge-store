@@ -2,7 +2,7 @@ import re
 from asyncio import get_running_loop
 from concurrent.futures import ThreadPoolExecutor
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.embedding import ArticleEmbedding

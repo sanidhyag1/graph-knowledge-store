@@ -80,7 +80,7 @@ async def get_stats(
 
     errors_q = await session.execute(
         select(LLMCallLog)
-        .where(LLMCallLog.success == False, *base_filter)
+        .where(LLMCallLog.success.is_(False), *base_filter)
         .order_by(desc(LLMCallLog.created_at))
         .limit(10)
     )

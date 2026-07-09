@@ -18,10 +18,11 @@ class Settings(BaseSettings):
     postgres_user: str = "postgres"
     postgres_password: str = "postgres"
 
-    llm_num_ctx: int = 32000
-    llm_quiz_num_ctx: int = 64000
+    llm_num_ctx: int = 8192
+    llm_quiz_num_ctx: int = 16384
 
     flashcard_auto_generate: bool = True
+    quiz_auto_generate: bool = True
     flashcard_auto_count: int = 8
     flashcard_daily_new_limit: int = 10
     flashcard_learning_steps: str = "1,10"

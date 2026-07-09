@@ -768,7 +768,7 @@ def _parse_json(raw: str) -> list[dict]:
     cleaned = text
     if cleaned.startswith("```"):
         lines = cleaned.split("\n")
-        lines = [l for l in lines if not l.strip().startswith("```")]
+        lines = [line for line in lines if not line.strip().startswith("```")]
         cleaned = "\n".join(lines).strip()
 
     def _try_parse(s: str) -> list[dict] | None:
@@ -827,7 +827,7 @@ def _parse_and_validate(raw: str, quiz_type: str) -> list[dict]:
     except ValidationError as e:
         errors = []
         for err in e.errors():
-            loc = ".".join(str(l) for l in err["loc"])
+            loc = ".".join(str(loc_val) for loc_val in err["loc"])
             errors.append(f"Location '{loc}': {err['msg']}")
         error_text = "\n".join(errors)
         raise ValueError(f"JSON schema validation failed:\n{error_text}")
@@ -856,3 +856,28 @@ async def retake_quiz(session: AsyncSession, quiz_id: str) -> str | None:
     await session.commit()
     await session.refresh(new_attempt)
     return str(new_attempt.id)
+
+
+async def auto_enqueue_quiz_for_article(session: AsyncSession, article) -> None:
+    """Auto-enqueues a quiz generation job for a newly enriched article."""
+    from app.models.quiz_attempt import QuizAttempt
+    from app.services.job_worker import enqueue_job, trigger_worker
+
+    attempt = QuizAttempt(
+        article_id=article.id,
+        quiz_type="mcq",  # Default style: MCQ
+        topics=article.topics or [],
+        keywords=article.keywords or [],
+        num_questions=10,
+        article_count=1,
+        status="generating",
+        source_articles=[{"id": str(article.id), "title": article.title}],
+    )
+    session.add(attempt)
+    await session.commit()
+    await session.refresh(attempt)
+
+    await enqueue_job(session, "generate_quiz", str(attempt.id))
+    await session.commit()
+    trigger_worker()
+    logger.info("Auto-enqueued quiz generation job for article %s", article.id)

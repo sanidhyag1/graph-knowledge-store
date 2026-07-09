@@ -2,11 +2,9 @@ import logging
 import uuid
 from asyncio import get_running_loop
 from concurrent.futures import ThreadPoolExecutor
-from functools import partial
 
 from fastapi import BackgroundTasks
-from sqlalchemy import cast, delete, func, literal, select, String, Text, text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.article import Article
@@ -225,6 +223,13 @@ async def _enrich_article(article_id: uuid.UUID, title: str, content: str) -> No
                     await generate_flashcards_for_article(session, article_id)
                 except Exception as fe:
                     logger.warning("Flashcard auto-generation failed for %s: %s", article_id, fe)
+
+            if settings.quiz_auto_generate:
+                try:
+                    from app.services.quiz_service import auto_enqueue_quiz_for_article
+                    await auto_enqueue_quiz_for_article(session, article)
+                except Exception as qe:
+                    logger.warning("Quiz auto-generation failed for %s: %s", article_id, qe)
 
             logger.info(f"Article {article_id} enriched and embedded")
         except Exception as e:

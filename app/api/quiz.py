@@ -1,4 +1,3 @@
-import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -42,7 +41,16 @@ async def generate_quiz(
 
     n = min(req.num_questions, len(articles) * 4)
 
+    article_id = None
+    if req.article_ids and len(req.article_ids) == 1:
+        try:
+            import uuid
+            article_id = uuid.UUID(req.article_ids[0])
+        except (ValueError, TypeError):
+            pass
+
     attempt = QuizAttempt(
+        article_id=article_id,
         quiz_type=req.quiz_type,
         topics=req.topics,
         keywords=req.keywords,
@@ -86,6 +94,7 @@ async def generate_article_quiz(
                     break
 
     attempt = QuizAttempt(
+        article_id=article.id,
         quiz_type=req.quiz_type,
         topics=article.topics,
         keywords=article.keywords,
@@ -105,6 +114,33 @@ async def generate_article_quiz(
     trigger_worker()
 
     return QuizGenerateResponse(quiz_id=quiz_id, status="generating")
+
+
+@router.get("/article/{article_id}", response_model=QuizResponse | None)
+async def get_article_quiz(
+    article_id: str,
+    session: AsyncSession = Depends(get_session),
+):
+    from sqlalchemy import select
+    import uuid
+
+    try:
+        art_uuid = uuid.UUID(article_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid article UUID")
+
+    stmt = (
+        select(QuizAttempt)
+        .where(QuizAttempt.article_id == art_uuid)
+        .order_by(QuizAttempt.created_at.desc())
+        .limit(1)
+    )
+    result = await session.execute(stmt)
+    attempt = result.scalar_one_or_none()
+    if not attempt:
+        return None
+
+    return _attempt_to_response(attempt)
 
 
 @router.post("/generate/weak", response_model=QuizGenerateResponse)
